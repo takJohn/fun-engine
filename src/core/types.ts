@@ -26,6 +26,19 @@ export interface TunableParameter {
   description: string;
 }
 
+export type StageRole = "opening_stage" | "mid_game" | "endgame";
+
+export interface StageProgressionTarget {
+  stageRole: StageRole;
+  expectedStageDurationSec?: number;
+  /** Optional custom clear-rate bands [min, max] per skill tier (0..1). */
+  targetClearRates?: {
+    beginner: [number, number];
+    intermediate: [number, number];
+    expert: [number, number];
+  };
+}
+
 export interface GameDescriptor {
   id: string;
   name: string;
@@ -33,6 +46,8 @@ export interface GameDescriptor {
   source: GameSource;
   mechanicsSummary: string;
   tunableParameters: TunableParameter[];
+  /** Optional game-agnostic stage role for fair difficulty & progression diagnostics. */
+  progressionTarget?: StageProgressionTarget;
   metadata?: Record<string, unknown>;
 }
 

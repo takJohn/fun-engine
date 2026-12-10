@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
+  assessStageProgression,
   BUILTIN_PLAYER_PROFILES,
   CalibrationStore,
   composePlayerProfile,
@@ -15,6 +16,7 @@ import {
   PopulationRunner,
   SafeWorkspaceIsolator,
   type PlayerProfile,
+  type ProfileDistributionSummary,
   type VisibleObservation,
 } from "../src/index.js";
 
@@ -147,6 +149,8 @@ test("Controlled multi-seed study validates statistically meaningful differentia
     });
 
     assert.equal(report.profiles.length, 8);
+    assert.ok(report.stageProgressionAssessment);
+    assert.equal(report.stageProgressionAssessment.stageRole, "opening_stage");
     assert.ok(
       report.approximateHumanModelNotice.includes("not accurate substitutes"),
     );
@@ -192,4 +196,24 @@ test("Controlled multi-seed study validates statistically meaningful differentia
   } finally {
     await rm(dataDir, { recursive: true, force: true });
   }
+});
+
+test("assessStageProgression generalizes opening_stage vs endgame diagnostics across any game", () => {
+  const mk = (id: string, clearRate: number) =>
+    ({ profileId: id, clearRate }) as ProfileDistributionSummary;
+
+  const openingTooHard = assessStageProgression(
+    [mk("beginner", 0.0), mk("intermediate", 0.1), mk("expert", 0.9)],
+    { stageRole: "opening_stage" },
+  );
+  assert.ok(openingTooHard);
+  assert.equal(openingTooHard.status, "too_punishing");
+  assert.match(openingTooHard.diagnostics[0]!, /opening stage.*Intermediate/i);
+
+  const endgameTooEasy = assessStageProgression(
+    [mk("beginner", 0.4), mk("intermediate", 0.6), mk("expert", 1.0)],
+    { stageRole: "endgame" },
+  );
+  assert.ok(endgameTooEasy);
+  assert.equal(endgameTooEasy.status, "too_forgiving");
 });

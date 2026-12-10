@@ -249,6 +249,10 @@ export function createOverheatDescriptor(source?: GameSource): GameDescriptor {
     mechanicsSummary:
       "Battle across Stage 1: Scrapyard Express in 5 phases (The Drop, The Gauntlet, KILN-04 Mid-Boss, The Bridge Run, Ironclad Leviathan Boss). Landing hits builds Reactor Heat (0-100%); 80-100% Red Zone grants +35% fire rate, +25% damage, and 2x score; 100% locks until Space/Shift unleashes the mech's Overheat Special; grazing enemy bullets vents heat and awards bonus points.",
     tunableParameters: OVERHEAT_TUNABLE_PARAMETERS,
+    progressionTarget: {
+      stageRole: "opening_stage",
+      expectedStageDurationSec: 160,
+    },
     metadata: {
       homepage: OVERHEAT_DEFAULT_URL,
       controls: {

@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { GameAdapter, WorkspaceIsolator } from "../core/interfaces.js";
-import type { ParameterOverrides } from "../core/types.js";
+import type {
+  ParameterOverrides,
+  StageProgressionTarget,
+  StageRole,
+} from "../core/types.js";
 import type { PlaywrightPlaytester } from "../playtesters/playwright.js";
 import {
   createInitialLearningState,
@@ -15,8 +19,124 @@ import type {
   PlayerProfile,
   PopulationRunReport,
   ProfileDistributionSummary,
+  StageProgressionAssessment,
   StatisticalComparison,
 } from "./types.js";
+
+/**
+ * Game-agnostic default target clear-rate bands [min, max] per skill tier
+ * based on the role a level plays in a game's progression arc.
+ * Used as a soft diagnostic signal — NEVER as a hard optimizer to trivialise fun.
+ */
+export const STAGE_ROLE_PRESETS: Record<
+  StageRole,
+  {
+    beginner: [number, number];
+    intermediate: [number, number];
+    expert: [number, number];
+  }
+> = {
+  opening_stage: {
+    beginner: [0.0, 0.35],
+    intermediate: [0.55, 0.95],
+    expert: [0.85, 1.0],
+  },
+  mid_game: {
+    beginner: [0.0, 0.15],
+    intermediate: [0.35, 0.7],
+    expert: [0.75, 1.0],
+  },
+  endgame: {
+    beginner: [0.0, 0.05],
+    intermediate: [0.05, 0.3],
+    expert: [0.45, 0.85],
+  },
+};
+
+export function assessStageProgression(
+  summaries: readonly ProfileDistributionSummary[],
+  target?: StageProgressionTarget,
+): StageProgressionAssessment | undefined {
+  if (!target) return undefined;
+  const bands = target.targetClearRates ?? STAGE_ROLE_PRESETS[target.stageRole];
+  const byId = new Map(summaries.map((s) => [s.profileId, s]));
+  const beg = byId.get("beginner");
+  const inter = byId.get("intermediate");
+  const exp = byId.get("expert");
+
+  const clearRatesBySkill: StageProgressionAssessment["clearRatesBySkill"] = {
+    beginner: beg?.clearRate,
+    intermediate: inter?.clearRate,
+    expert: exp?.clearRate,
+  };
+
+  const diagnostics: string[] = [];
+  let punishingFlags = 0;
+  let forgivingFlags = 0;
+  const roleLabel = target.stageRole.replace(/_/g, " ");
+
+  if (inter && inter.clearRate !== undefined) {
+    const [lo, hi] = bands.intermediate;
+    if (inter.clearRate < lo) {
+      punishingFlags++;
+      diagnostics.push(
+        `Stage role (${roleLabel}) may be too punishing for Intermediate players: ${Math.round(inter.clearRate * 100)}% clear rate (target ${Math.round(lo * 100)}–${Math.round(hi * 100)}%). Consider tuning pacing/readability without softening Expert mastery.`,
+      );
+    } else if (inter.clearRate > hi) {
+      forgivingFlags++;
+      diagnostics.push(
+        `Stage role (${roleLabel}) may be slightly forgiving for Intermediate players: ${Math.round(inter.clearRate * 100)}% clear rate (target ${Math.round(lo * 100)}–${Math.round(hi * 100)}%).`,
+      );
+    }
+  }
+
+  if (exp && exp.clearRate !== undefined) {
+    const [lo, hi] = bands.expert;
+    if (exp.clearRate < lo) {
+      punishingFlags++;
+      diagnostics.push(
+        `Expert clear rate (${Math.round(exp.clearRate * 100)}%) is below the ${roleLabel} target band (${Math.round(lo * 100)}–${Math.round(hi * 100)}%) — check for unavoidable damage or unfair spikes.`,
+      );
+    } else if (exp.clearRate > hi) {
+      forgivingFlags++;
+      diagnostics.push(
+        `Expert clear rate (${Math.round(exp.clearRate * 100)}%) exceeds the ${roleLabel} target band (${Math.round(lo * 100)}–${Math.round(hi * 100)}%) — verify endgame tension remains challenging.`,
+      );
+    }
+  }
+
+  if (beg && beg.clearRate !== undefined) {
+    const [, hi] = bands.beginner;
+    if (beg.clearRate > hi) {
+      forgivingFlags++;
+      diagnostics.push(
+        `Beginner clear rate (${Math.round(beg.clearRate * 100)}%) exceeds the ${roleLabel} target ceiling (${Math.round(hi * 100)}%) — check that core challenge was not trivialised.`,
+      );
+    }
+  }
+
+  if (diagnostics.length === 0) {
+    diagnostics.push(
+      `Clear rates align well with the ${roleLabel} progression curve across tested skill tiers.`,
+    );
+  }
+
+  const status: StageProgressionAssessment["status"] =
+    punishingFlags > 0 && forgivingFlags > 0
+      ? "mixed"
+      : punishingFlags > 0
+        ? "too_punishing"
+        : forgivingFlags > 0
+          ? "too_forgiving"
+          : "aligned";
+
+  return {
+    stageRole: target.stageRole,
+    status,
+    diagnostics,
+    clearRatesBySkill,
+  };
+}
 
 export const APPROXIMATE_HUMAN_MODEL_NOTICE =
   "Simulated players are approximate models of human behaviour and limitations, not accurate substitutes for real human playtesters.";
@@ -411,6 +531,13 @@ export class PopulationRunner {
         const firstFam = runs[0]?.avgFamiliarity ?? 0;
         const lastFam = runs.at(-1)?.avgFamiliarity ?? 0;
 
+        const clearRate = Number(
+          (
+            runs.filter((r) => r.outcome === "completed").length /
+            Math.max(1, runs.length)
+          ).toFixed(3),
+        );
+
         summaries.push({
           profileId: profile.id,
           profileName: profile.name,
@@ -418,6 +545,7 @@ export class PopulationRunner {
           personalityId: profile.personalityId,
           motivation: profile.motivation,
           attempts: runs.length,
+          clearRate,
           score: computeDistribution(runs.map((r) => r.score)),
           survivalSec: computeDistribution(runs.map((r) => r.survivalSec)),
           phaseReached: computeDistribution(runs.map((r) => r.phaseReached)),
@@ -444,6 +572,10 @@ export class PopulationRunner {
 
     const statisticalComparisons = computePopulationComparisons(summaries);
     const differentiationChecks = validateProfileDifferentiation(summaries);
+    const stageProgressionAssessment = assessStageProgression(
+      summaries,
+      adapter.descriptor.progressionTarget,
+    );
     const report: PopulationRunReport = {
       id: reportId,
       gameId: adapter.descriptor.id,
@@ -459,6 +591,7 @@ export class PopulationRunner {
       allDifferentiationChecksPassed: differentiationChecks.every(
         (c) => c.passed,
       ),
+      stageProgressionAssessment,
     };
 
     await this.saveReport(report);

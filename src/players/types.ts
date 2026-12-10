@@ -1,4 +1,4 @@
-import type { ParameterOverrides } from "../core/types.js";
+import type { ParameterOverrides, StageRole } from "../core/types.js";
 
 /**
  * Visible-only entity representation: strictly limited to what a human player
@@ -214,6 +214,8 @@ export interface ProfileDistributionSummary {
   personalityId: PersonalityId;
   motivation: MotivationArchetype;
   attempts: number;
+  /** Fraction of runs that completed/cleared the stage [0..1]. */
+  clearRate?: number;
   score: NumericDistribution;
   survivalSec: NumericDistribution;
   phaseReached: NumericDistribution;
@@ -259,6 +261,17 @@ export interface HumanCalibrationSample {
   notes?: string;
 }
 
+export interface StageProgressionAssessment {
+  stageRole: StageRole;
+  status: "aligned" | "too_punishing" | "too_forgiving" | "mixed";
+  diagnostics: string[];
+  clearRatesBySkill: {
+    beginner?: number;
+    intermediate?: number;
+    expert?: number;
+  };
+}
+
 export interface PopulationRunReport {
   id: string;
   gameId: string;
@@ -272,4 +285,6 @@ export interface PopulationRunReport {
   statisticalComparisons: StatisticalComparison[];
   differentiationChecks: DifferentiationCheck[];
   allDifferentiationChecksPassed: boolean;
+  /** Optional game-agnostic progression assessment against the adapter's stageRole. */
+  stageProgressionAssessment?: StageProgressionAssessment;
 }

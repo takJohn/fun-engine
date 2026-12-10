@@ -43,6 +43,8 @@ export {
 } from "./players/human-model.js";
 export {
   PopulationRunner,
+  STAGE_ROLE_PRESETS,
+  assessStageProgression,
   computeDistribution,
   computeStatisticalComparison,
   computePopulationComparisons,

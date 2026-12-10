@@ -1445,6 +1445,14 @@ function buildDashboardHtml(): string {
         }
       }
 
+      if (pop.stageProgressionAssessment) {
+        const spa = pop.stageProgressionAssessment;
+        for (const diag of (spa.diagnostics || [])) {
+          if (spa.status === 'aligned') good.push(diag);
+          else focus.push(diag);
+        }
+      }
+
       if (mid && beg && exp) {
         if (exp.score.mean > mid.score.mean && mid.score.mean > beg.score.mean) {
           good.push(\`Clean 3-tier skill ladder: Beginner (\${Math.round(beg.score.mean).toLocaleString()}) < Intermediate (\${Math.round(mid.score.mean).toLocaleString()}) < Expert (\${Math.round(exp.score.mean).toLocaleString()}).\`);

@@ -422,6 +422,15 @@ async function main(): Promise<void> {
             );
           }
         }
+        if (report.stageProgressionAssessment) {
+          const spa = report.stageProgressionAssessment;
+          console.log(
+            `\nStage Progression Diagnostics (${spa.stageRole.replace(/_/g, " ")} → ${spa.status.toUpperCase()}):`,
+          );
+          for (const d of spa.diagnostics) {
+            console.log(`  - ${d}`);
+          }
+        }
       }
       return;
     }
