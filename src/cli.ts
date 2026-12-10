@@ -16,6 +16,7 @@ import {
   DiscoveryEngine,
   evaluateWalkForwardAccuracy,
   EvaluationStore,
+  exportExperimentCopy,
   extractOverheatIndicators,
   FileExperimentStore,
   FunEngine,
@@ -132,6 +133,7 @@ Usage:
   fun-engine human-preferences [--revert <version>] [--add-belief "..."] [--scope individual|collective]
   fun-engine discover   [--mode exploration|refinement] [--iterations 8] [--attempts 4] [--resume <sessionId>] [--cancel <sessionId>]
   fun-engine research-memory [--game overheat]
+  fun-engine export     <experimentId>
   fun-engine calibrate  --label <name> --skill <beginner|intermediate|expert> --score <n> --survival <sec> [--hits <n>] [--seed 2026] [--notes "..."]
   fun-engine baseline   [--game overheat] [--mode simulated|browser] [--persona <id>] [--seeds 1] [--duration 20] [--headed]
   fun-engine replay    <replayJsonPath> [--game overheat] [--headed]
@@ -1163,6 +1165,40 @@ async function main(): Promise<void> {
           console.log(`  - ${p.statement}`);
         }
       }
+      return;
+    }
+
+    case "export": {
+      const expId = positional[0];
+      if (!expId) {
+        console.error("Usage: npm run export -- <experimentId>");
+        process.exitCode = 1;
+        return;
+      }
+      const record = await ctx.store.getExperiment(expId);
+      if (!record) {
+        console.error(`Experiment not found: ${expId}`);
+        process.exitCode = 1;
+        return;
+      }
+      const adapter = ctx.engine.getAdapter(record.gameId);
+      const res = await exportExperimentCopy({
+        dataDir: ctx.dataDir,
+        descriptor: adapter.descriptor,
+        record,
+      });
+      console.log(`Exported standalone copy for ${res.experimentId} (${res.title})`);
+      console.log(`  Separate Copy: ${res.exportDir}`);
+      console.log(`  Patch File:    ${res.patchPath}`);
+      if (res.appliedChanges.length > 0) {
+        console.log("\nBaked Source Changes:");
+        for (const c of res.appliedChanges) console.log(`  ✓ ${c}`);
+      }
+      if (res.unbakedOverrides.length > 0) {
+        console.log("\nNot Auto-Baked (manual review):");
+        for (const u of res.unbakedOverrides) console.log(`  - ${u}`);
+      }
+      console.log(`\nTo apply cleanly to your production game repo:\n  ${res.applyCommand}`);
       return;
     }
 

@@ -24,7 +24,8 @@
     "playtest": "node dist/src/cli.js human-playtest",
     "preferences": "node dist/src/cli.js human-preferences",
     "discover": "node dist/src/cli.js discover",
-    "memory": "node dist/src/cli.js research-memory"
+    "memory": "node dist/src/cli.js research-memory",
+    "export": "node dist/src/cli.js export"
   },
   "keywords": [
     "game-design",

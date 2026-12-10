@@ -73,7 +73,8 @@ Configure your local OVERHEAT repository once in `.fun-engine.json` (git-ignored
 | `npm run preferences` | Inspects, edits, or reverts the **Phase 5 Multi-Tester Human Preference Model**, discrepancy investigations, and train/validation accuracy. |
 | `npm run discover` | Runs a **Phase 6 Open-Ended Discovery Session** (`--mode exploration` or `--mode refinement`) with checkpoints, combinations, revisits, and a periodic Markdown report. |
 | `npm run memory` | Inspects the **Phase 6 Cross-Game Research Memory** (distinct variant portfolio, mechanic interactions, principles, contradictions, and open questions). |
-| `npm test` | Builds and runs all 17 automated tests. |
+| `npm run export -- <expId>` | **Level A Baker:** Exports a standalone copy of the game with the experiment's changes baked cleanly into source files + a ready-to-apply `.patch` file (never touches production). |
+| `npm test` | Builds and runs all 18 automated tests. |
 
 ## Typical Experimentation Cycle
 

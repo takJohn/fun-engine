@@ -13,6 +13,11 @@ export {
 // Experiment persistence and workspace isolation
 export { FileExperimentStore, type LedgerEntry } from "./experiments/store.js";
 export { SafeWorkspaceIsolator } from "./experiments/isolator.js";
+export {
+  exportExperimentCopy,
+  bakeOverheatEntitiesSource,
+  type ExportedBuildResult,
+} from "./experiments/exporter.js";
 
 // Playtesters and player personas
 export { DEFAULT_PERSONAS, getPersonaById } from "./playtesters/personas.js";

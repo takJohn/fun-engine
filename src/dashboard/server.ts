@@ -13,6 +13,7 @@ import { evaluateWalkForwardAccuracy } from "../calibration/evaluator.js";
 import { CriticCalibrationStore } from "../calibration/store.js";
 import { ResearchMemoryStore } from "../discovery/memory.js";
 import { DiscoveryReportStore } from "../discovery/reporter.js";
+import { exportExperimentCopy } from "../experiments/exporter.js";
 import { HumanFeedbackStore } from "../human/store.js";
 import type {
   AutomatedPredictionSnapshot,
@@ -1859,6 +1860,7 @@ function buildDashboardHtml(): string {
                 <button style="margin-top:0;" onclick="launchPlayable('\${esc(v.experimentId)}', this)">▶ Play Variant</button>
                 <button style="margin-top:0;background:var(--surface-2);color:var(--cyan);border:1px solid rgba(56,189,248,0.4);" onclick="openBlindPlaytestFor('\${esc(v.experimentId)}')">🎲 Blind A/B Test</button>
                 <button style="margin-top:0;background:var(--surface-2);color:var(--green);border:1px solid rgba(52,211,153,0.38);" onclick="copyApplyPrompt('\${esc(v.title)}', '\${esc(JSON.stringify(v.parameterOverrides || {}))}', '\${esc(v.experimentId)}', this)">📋 Copy Apply Prompt</button>
+                <button style="margin-top:0;background:rgba(245,183,49,0.14);color:var(--accent);border:1px solid rgba(245,183,49,0.4);" onclick="exportExperimentBuild('\${esc(v.experimentId)}', this)">📦 Export Copy &amp; Patch</button>
                 <button style="margin-top:0;background:\${isApplied ? 'var(--surface-2)' : 'rgba(52,211,153,0.16)'};color:\${isApplied ? 'var(--muted)' : 'var(--green)'};border:1px solid \${isApplied ? 'var(--border-strong)' : 'rgba(52,211,153,0.45)'};" onclick="toggleApplied('\${esc(v.experimentId)}', \${isApplied ? 'false' : 'true'})">\${isApplied ? '↺ Unmark Applied' : '✓ Mark as Applied'}</button>
               </div>
             </div>
@@ -1960,6 +1962,7 @@ function buildDashboardHtml(): string {
               <button style="margin-top:0;background:rgba(167,139,250,0.15);color:#c4b5fd;border:1px solid rgba(167,139,250,0.38);" onclick="convenePanel('\${esc(c.experimentId)}', this)">🎓 4-Specialist Panel</button>
               <button style="margin-top:0;background:rgba(248,113,113,0.14);color:#fca5a5;border:1px solid rgba(248,113,113,0.35);" onclick="recordDisagreement('\${esc(c.experimentId)}')">⚡ Disagree / Calibrate</button>
               <button style="margin-top:0;background:var(--surface-2);color:var(--green);border:1px solid rgba(52,211,153,0.38);" onclick="copyApplyPrompt('\${esc(c.title)}', '\${esc(JSON.stringify(c.parameterOverrides || {}))}', '\${esc(c.experimentId)}', this)">📋 Copy Apply Prompt</button>
+              <button style="margin-top:0;background:rgba(245,183,49,0.14);color:var(--accent);border:1px solid rgba(245,183,49,0.4);" onclick="exportExperimentBuild('\${esc(c.experimentId)}', this)">📦 Export Copy &amp; Patch</button>
               <button style="margin-top:0;background:\${isApplied ? 'var(--surface-2)' : 'linear-gradient(135deg,#10b981,#34d399)'};color:\${isApplied ? 'var(--muted)' : '#090a0e'};border:1px solid \${isApplied ? 'var(--border-strong)' : 'transparent'};" onclick="toggleApplied('\${esc(c.experimentId)}', \${isApplied ? 'false' : 'true'})">\${isApplied ? '↺ Unmark Applied' : '✓ Mark as Applied'}</button>
             </div>
           </div>
@@ -2642,6 +2645,50 @@ function buildDashboardHtml(): string {
       }
     };
 
+    window.exportExperimentBuild = async function(expId, btnEl) {
+      const orig = btnEl.textContent;
+      btnEl.disabled = true;
+      btnEl.textContent = 'Baking standalone copy & patch...';
+      try {
+        const res = await fetch('/api/experiments/' + encodeURIComponent(expId) + '/export', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Export failed');
+        const existing = document.getElementById('fe-export-modal');
+        if (existing) existing.remove();
+        const modal = document.createElement('div');
+        modal.id = 'fe-export-modal';
+        modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(5,7,12,0.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:24px;';
+        modal.innerHTML = \`
+          <div style="background:#131620;border:1px solid rgba(245,183,49,0.45);border-radius:14px;max-width:780px;width:100%;max-height:86vh;overflow:auto;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,0.6);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;">
+              <div>
+                <div class="exp-id">Standalone Copy &amp; Git Patch Ready (Production Untouched)</div>
+                <h2 style="margin:3px 0 0;font-size:16px;color:var(--text);">\${esc(data.title)}</h2>
+              </div>
+              <button style="margin-top:0;padding:5px 10px;background:var(--surface-2);color:var(--muted);border:1px solid var(--border-strong);" onclick="document.getElementById('fe-export-modal').remove()">✕ Close</button>
+            </div>
+            <div class="kv"><span>Separate Copy:</span> <code>\${esc(data.exportDir)}</code></div>
+            <div class="kv"><span>Patch File:</span> <code>\${esc(data.patchPath)}</code></div>
+            \${(data.appliedChanges || []).length > 0 ? \`<ul class="dim-list" style="margin:10px 0;">\${data.appliedChanges.map((c) => \`<li>✓ \${esc(c)}</li>\`).join('')}</ul>\` : ''}
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:12px 0 6px;">
+              <strong style="font-size:12px;color:var(--cyan);">Apply to Production Repo (1 Command):</strong>
+              <button style="margin-top:0;padding:5px 11px;font-size:11.5px;background:linear-gradient(135deg,#10b981,#34d399);color:#090a0e;" onclick="navigator.clipboard.writeText(this.dataset.cmd).then(()=>{this.textContent='✓ Copied!';})" data-cmd="\${esc(data.applyCommand)}">📋 Copy git apply Command</button>
+            </div>
+            <pre style="margin:0 0 12px;padding:10px;background:#090a0e;border:1px solid var(--border);border-radius:8px;font-size:11.5px;white-space:pre-wrap;color:#34d399;">\${esc(data.applyCommand)}</pre>
+            <strong style="font-size:12px;color:var(--muted);">Generated git diff (.patch preview):</strong>
+            <pre style="margin:6px 0 0;padding:10px;background:#090a0e;border:1px solid var(--border);border-radius:8px;font-size:11px;max-height:240px;overflow:auto;white-space:pre-wrap;color:#cbd5e1;">\${esc(data.patchContent || '(No source diff — override was not auto-baked)')}</pre>
+          </div>
+        \`;
+        document.body.appendChild(modal);
+        btnEl.textContent = '✓ Exported Copy & Patch';
+      } catch (err) {
+        alert('Export failed: ' + (err.message || err));
+        btnEl.textContent = orig;
+      } finally {
+        btnEl.disabled = false;
+      }
+    };
+
     window.toggleApplied = async function(expId, applied) {
       const res = await fetch('/api/experiments/' + encodeURIComponent(expId) + '/mark-applied', {
         method: 'POST',
@@ -3107,6 +3154,26 @@ export function startDashboardServer(options: DashboardOptions): Promise<{
           },
         });
         sendJson(res, 200, { experimentId: expId, url: target.launchUrl });
+        return;
+      }
+
+      const exportMatch = reqUrl.pathname.match(
+        /^\/api\/experiments\/([^/]+)\/export$/,
+      );
+      if (req.method === "POST" && exportMatch && options.engine) {
+        const expId = decodeURIComponent(exportMatch[1]!);
+        const record = await options.store.getExperiment(expId);
+        if (!record) {
+          sendJson(res, 404, { error: `Experiment not found: ${expId}` });
+          return;
+        }
+        const adapter = options.engine.getAdapter(record.gameId);
+        const exported = await exportExperimentCopy({
+          dataDir: options.dataDir,
+          descriptor: adapter.descriptor,
+          record,
+        });
+        sendJson(res, 200, exported);
         return;
       }
 
