@@ -23,6 +23,11 @@ test("Local dashboard serves UI and /api/experiments JSON", async () => {
     const html = await htmlRes.text();
     assert.ok(html.includes("FUN ENGINE"));
 
+    // Verify rendered browser <script> parses cleanly with zero JS syntax errors
+    const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+    assert.ok(scriptMatch, "Expected inline <script> block in dashboard HTML");
+    assert.doesNotThrow(() => new Function(scriptMatch[1]!));
+
     const apiRes = await fetch(`${srv.url}api/experiments`);
     assert.equal(apiRes.status, 200);
     const list = (await apiRes.json()) as unknown[];

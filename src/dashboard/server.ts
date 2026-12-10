@@ -2603,14 +2603,14 @@ function buildDashboardHtml(): string {
         if (k === 'rateMult') return 'Multiply mech primary rateMult by ' + v + 'x.';
         if (k === 'redZoneScoreMult') return 'Set Red Zone score multiplier to ' + v + 'x (instead of 2.0x).';
         return 'Apply parameter override ' + k + ' = ' + JSON.stringify(v) + '.';
-      }).join('\n- ');
+      }).join('\\n- ');
       return [
         'Apply this human-approved Fun Engine experiment to OVERHEAT (experiment ' + expId + ': ' + title + '):',
         '',
         '- ' + changeList,
         '',
         'Keep production code clean, verify the game runs without errors, and prepare a local git commit so Fun Engine can use it as the new baseline.'
-      ].join('\n');
+      ].join('\\n');
     }
 
     window.copyApplyPrompt = async function(title, overridesJson, expId, btnEl) {
