@@ -70,6 +70,16 @@ test("Level A exporter bakes source overrides into a separate copy and generates
     assert.match(baked.updatedSource, /const scaled = mag \* 1\.3;/);
     assert.match(baked.updatedSource, /\? 2\.5 : 1;/);
 
+    // 1b. Phase 6 structural modes bake cleanly into source overrides too
+    const bakedMode = bakeOverheatEntitiesSource(SAMPLE_ENTITIES_JS, {
+      gameMode: "glass_cannon",
+      controlSchemeMod: "snap_dodge_boost",
+    });
+    assert.equal(bakedMode.unbakedOverrides.length, 0);
+    assert.match(bakedMode.updatedSource, /maxHp: 3,/);
+    assert.match(bakedMode.updatedSource, /attackMult: 1\.38,/);
+    assert.match(bakedMode.updatedSource, /speed: 200,/);
+
     // 2. End-to-end export from a local git repo -> separate copy + valid .patch
     const prodRepo = path.join(tmpDir, "prod-overheat");
     const dataDir = path.join(tmpDir, "data");

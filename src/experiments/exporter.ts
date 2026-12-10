@@ -32,9 +32,70 @@ function round3(n: number): number {
   return Number(n.toFixed(3));
 }
 
+export function expandPhase6ModeOverrides(
+  overrides: ParameterOverrides,
+): ParameterOverrides {
+  const expanded: ParameterOverrides = {};
+  const mul = (key: string, factor: number, base = 1.0) => {
+    const cur = typeof expanded[key] === "number" ? (expanded[key] as number) : base;
+    expanded[key] = round3(cur * factor);
+  };
+  const add = (key: string, delta: number) => {
+    const cur = typeof expanded[key] === "number" ? (expanded[key] as number) : 0;
+    expanded[key] = cur + delta;
+  };
+
+  for (const [k, v] of Object.entries(overrides)) {
+    if (k === "gameMode") {
+      if (v === "overdrive_blitz") {
+        mul("heatGainMult", 1.35);
+        mul("lockoutDurationMult", 0.72);
+        mul("redZoneScoreMult", 1.2, 2.0);
+      } else if (v === "glass_cannon") {
+        mul("attackMult", 1.38);
+        add("maxHpOffset", -2);
+      } else if (v === "bullet_time_vent") {
+        mul("bulletSpeedMult", 0.88);
+      } else if (v === "graze_vampire") {
+        expanded[k] = v;
+      }
+      continue;
+    }
+    if (k === "enemyBehaviorMod") {
+      if (v === "telegraphed_burst") {
+        mul("enemyFireRateMult", 0.82);
+        mul("bulletSpeedMult", 1.08);
+      } else if (v === "flanking_pressure") {
+        mul("enemyFireRateMult", 1.15);
+      } else if (v !== "standard") {
+        expanded[k] = v;
+      }
+      continue;
+    }
+    if (k === "controlSchemeMod") {
+      if (v === "snap_dodge_boost") {
+        mul("speedMult", 1.16);
+      } else if (v === "twin_pulse_focus") {
+        mul("rateMult", 1.14);
+      } else if (v !== "standard") {
+        expanded[k] = v;
+      }
+      continue;
+    }
+    if (typeof v === "number" && typeof expanded[k] === "number") {
+      if (k === "maxHpOffset") add(k, v);
+      else mul(k, v, k === "redZoneScoreMult" ? 2.0 : 1.0);
+    } else {
+      expanded[k] = v;
+    }
+  }
+  return expanded;
+}
+
 /**
- * Cleanly bakes OVERHEAT parameter overrides directly into `src/entities.js`
- * inside an isolated exported copy (NEVER into the production repository).
+ * Cleanly bakes OVERHEAT parameter overrides (including Phase 6 structural modes)
+ * directly into `src/entities.js` inside an isolated exported copy (NEVER into
+ * the production repository).
  */
 export function bakeOverheatEntitiesSource(
   source: string,
@@ -47,8 +108,9 @@ export function bakeOverheatEntitiesSource(
   let out = source;
   const appliedChanges: string[] = [];
   const unbakedOverrides: string[] = [];
+  const resolvedOverrides = expandPhase6ModeOverrides(overrides);
 
-  for (const [key, rawVal] of Object.entries(overrides)) {
+  for (const [key, rawVal] of Object.entries(resolvedOverrides)) {
     if (key === "mechId") continue;
 
     if (key === "lockoutDurationMult" && typeof rawVal === "number" && rawVal !== 1) {

@@ -55,24 +55,37 @@ window.addEventListener('keyup', (e) => {
 
 export function applyFunEngineOverrides(baseMech) {
   const m = { ...baseMech };
-  if (typeof overrides.speedMult === 'number') {
-    m.speed = Math.round(m.speed * overrides.speedMult);
-    m.accel = Math.round(m.accel * overrides.speedMult);
+  const gameMode = overrides.gameMode || 'standard';
+  const controlSchemeMod = overrides.controlSchemeMod || 'standard';
+
+  const speedMult = (typeof overrides.speedMult === 'number' ? overrides.speedMult : 1.0)
+    * (controlSchemeMod === 'snap_dodge_boost' ? 1.16 : 1.0);
+  if (speedMult !== 1.0) {
+    m.speed = Math.round(m.speed * speedMult);
+    m.accel = Math.round(m.accel * speedMult);
   }
-  if (typeof overrides.attackMult === 'number') {
-    m.attackMult = Number((m.attackMult * overrides.attackMult).toFixed(3));
+  const attackMult = (typeof overrides.attackMult === 'number' ? overrides.attackMult : 1.0)
+    * (gameMode === 'glass_cannon' ? 1.38 : 1.0);
+  if (attackMult !== 1.0) {
+    m.attackMult = Number((m.attackMult * attackMult).toFixed(3));
   }
-  if (typeof overrides.rateMult === 'number') {
-    m.rateMult = Number((m.rateMult * overrides.rateMult).toFixed(3));
+  const rateMult = (typeof overrides.rateMult === 'number' ? overrides.rateMult : 1.0)
+    * (controlSchemeMod === 'twin_pulse_focus' ? 1.14 : 1.0);
+  if (rateMult !== 1.0) {
+    m.rateMult = Number((m.rateMult * rateMult).toFixed(3));
   }
   if (typeof overrides.shoulderCdMult === 'number') {
     m.shoulderMaxCd = Number((m.shoulderMaxCd * overrides.shoulderCdMult).toFixed(3));
   }
-  if (typeof overrides.lockoutDurationMult === 'number') {
-    m.lockoutDuration = Number((m.lockoutDuration * overrides.lockoutDurationMult).toFixed(3));
+  const lockoutMult = (typeof overrides.lockoutDurationMult === 'number' ? overrides.lockoutDurationMult : 1.0)
+    * (gameMode === 'overdrive_blitz' ? 0.72 : 1.0);
+  if (lockoutMult !== 1.0) {
+    m.lockoutDuration = Number((m.lockoutDuration * lockoutMult).toFixed(3));
   }
-  if (typeof overrides.maxHpOffset === 'number') {
-    m.maxHp = Math.max(1, Math.round(m.maxHp + overrides.maxHpOffset));
+  const maxHpOffset = (typeof overrides.maxHpOffset === 'number' ? overrides.maxHpOffset : 0)
+    + (gameMode === 'glass_cannon' ? -2 : 0);
+  if (maxHpOffset !== 0) {
+    m.maxHp = Math.max(1, Math.round(m.maxHp + maxHpOffset));
   }
   return m;
 }
@@ -230,16 +243,22 @@ export function attachFunEngineWorld(world) {
   seenEnemies = new WeakSet();
   lastMovementSampleMs = -999;
 
-  // Wrap addHeat to apply optional heatGainMult override
+  const gameMode = overrides.gameMode || 'standard';
+  const enemyBehaviorMod = overrides.enemyBehaviorMod || 'standard';
+  const controlSchemeMod = overrides.controlSchemeMod || 'standard';
+
+  // Wrap addHeat to apply heatGainMult + Phase 6 overdrive_blitz
   const origAddHeat = world.player.addHeat.bind(world.player);
-  const heatGainMult = typeof overrides.heatGainMult === 'number' ? overrides.heatGainMult : 1.0;
+  const heatGainMult = (typeof overrides.heatGainMult === 'number' ? overrides.heatGainMult : 1.0)
+    * (gameMode === 'overdrive_blitz' ? 1.35 : 1.0);
   world.player.addHeat = (amount) => {
     origAddHeat(amount * heatGainMult);
   };
 
-  // Wrap spawnEnemyBullet to apply optional bulletSpeedMult override
-  if (typeof overrides.bulletSpeedMult === 'number' && overrides.bulletSpeedMult !== 1) {
-    const bsm = overrides.bulletSpeedMult;
+  // Wrap spawnEnemyBullet to apply bulletSpeedMult + Phase 6 bullet_time_vent / telegraphed_burst
+  const bsm = (typeof overrides.bulletSpeedMult === 'number' ? overrides.bulletSpeedMult : 1.0)
+    * (gameMode === 'bullet_time_vent' ? 0.88 : (enemyBehaviorMod === 'telegraphed_burst' ? 1.08 : 1.0));
+  if (bsm !== 1.0) {
     const origSpawnBullet = world.spawnEnemyBullet.bind(world);
     world.spawnEnemyBullet = (x, y, vx, vy, style, radius) => {
       return origSpawnBullet(x, y, vx * bsm, vy * bsm, style, radius);
@@ -255,9 +274,10 @@ export function attachFunEngineWorld(world) {
     world.addShake = (mag, dx, dy) => origShake(mag * hm, dx, dy);
   }
 
-  // Wrap addScore to apply optional redZoneScoreMult override
-  if (typeof overrides.redZoneScoreMult === 'number' && overrides.redZoneScoreMult !== 2) {
-    const rzMult = overrides.redZoneScoreMult;
+  // Wrap addScore to apply redZoneScoreMult + Phase 6 overdrive_blitz
+  const rzMult = (typeof overrides.redZoneScoreMult === 'number' ? overrides.redZoneScoreMult : 2.0)
+    * (gameMode === 'overdrive_blitz' ? 1.2 : 1.0);
+  if (rzMult !== 2.0) {
     const origAddScore = world.addScore.bind(world);
     world.addScore = (basePoints, x, y, label, color, useMultiplier = true) => {
       const scaled = world.player.isRedZone() && useMultiplier
@@ -267,18 +287,65 @@ export function attachFunEngineWorld(world) {
     };
   }
 
-  // Wrap enemy fireCd progression for optional enemyFireRateMult override
-  if (typeof overrides.enemyFireRateMult === 'number' && overrides.enemyFireRateMult !== 1) {
-    const efm = overrides.enemyFireRateMult;
+  // Wrap world.update for enemyFireRateMult + Phase 6 enemyBehaviorMod / graze_vampire / auto_vent_assist / bullet_time_vent
+  const efm = (typeof overrides.enemyFireRateMult === 'number' ? overrides.enemyFireRateMult : 1.0)
+    * (enemyBehaviorMod === 'telegraphed_burst' ? 0.82 : (enemyBehaviorMod === 'flanking_pressure' ? 1.15 : 1.0));
+  const needsUpdateHook =
+    efm !== 1.0 ||
+    enemyBehaviorMod === 'kamikaze_swarm' ||
+    gameMode === 'graze_vampire' ||
+    controlSchemeMod === 'auto_vent_assist';
+  if (needsUpdateHook) {
+    let lastGrazeSeen = world.grazeCount || 0;
     const origUpdate = world.update.bind(world);
     world.update = (dt, input) => {
-      for (const e of world.enemies) {
-        if (e && typeof e.fireCd === 'number' && e.fireCd > 0) {
-          // Adjust fireCd delta relative to normal 1.0x rate
-          e.fireCd += dt * (1 - efm);
+      if (efm !== 1.0) {
+        for (const e of world.enemies) {
+          if (e && typeof e.fireCd === 'number' && e.fireCd > 0) {
+            e.fireCd += dt * (1 - efm);
+          }
         }
       }
-      return origUpdate(dt, input);
+      if (enemyBehaviorMod === 'kamikaze_swarm') {
+        for (const e of world.enemies) {
+          if (e && !e.isBoss && typeof e.x === 'number') {
+            e.x -= dt * 28;
+          }
+        }
+      }
+      if (controlSchemeMod === 'auto_vent_assist' && world.player.overheatReady && typeof world.player.triggerThermalVent === 'function') {
+        world.player.triggerThermalVent();
+      }
+      const res = origUpdate(dt, input);
+      if (gameMode === 'graze_vampire' && world.grazeCount > lastGrazeSeen) {
+        const gained = world.grazeCount - lastGrazeSeen;
+        lastGrazeSeen = world.grazeCount;
+        // Extra heat vent on graze + shield fragment repair every 8 grazes
+        if (world.player.heat < 100) {
+          world.player.heat = Math.max(0, world.player.heat - 6 * gained);
+        }
+        if (world.grazeCount % 8 === 0 && world.player.hp < world.player.maxHp) {
+          world.player.hp = Math.min(world.player.maxHp, world.player.hp + 1);
+          if (typeof world.addFloatingText === 'function') {
+            world.addFloatingText(world.player.x, world.player.y - 16, 'GRAZE SIPHON +1 HP', '#34d399', 1.1);
+          }
+        }
+      }
+      return res;
+    };
+  }
+
+  // Phase 6 bullet_time_vent: slow active enemy bullets briefly when triggering Overheat Special
+  if (gameMode === 'bullet_time_vent' && typeof world.player.triggerThermalVent === 'function') {
+    const origVentBt = world.player.triggerThermalVent.bind(world.player);
+    world.player.triggerThermalVent = () => {
+      for (const b of world.enemyBullets) {
+        if (b && typeof b.vx === 'number' && typeof b.vy === 'number') {
+          b.vx *= 0.55;
+          b.vy *= 0.55;
+        }
+      }
+      return origVentBt();
     };
   }
 
