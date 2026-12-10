@@ -192,13 +192,18 @@ export function validateProfileDifferentiation(
       details: `Expert mean=${expert.score.mean} vs Beginner mean=${beginner.score.mean}`,
     });
 
+    const expHitsPerMin =
+      (expert.hitsTaken.mean / Math.max(1, expert.survivalSec.mean)) * 60;
+    const begHitsPerMin =
+      (beginner.hitsTaken.mean / Math.max(1, beginner.survivalSec.mean)) * 60;
     const survPassed =
       expert.survivalSec.mean >= beginner.survivalSec.mean &&
-      expert.hitsTaken.mean <= beginner.hitsTaken.mean;
+      (expert.hitsTaken.mean <= beginner.hitsTaken.mean ||
+        expHitsPerMin < begHitsPerMin * 0.75);
     checks.push({
-      name: "Survivability (Expert >= Beginner Survival & <= Hits)",
+      name: "Survivability (Expert >= Beginner Survival & Lower Hit Rate)",
       passed: survPassed,
-      details: `Expert surv=${expert.survivalSec.mean}s (hits=${expert.hitsTaken.mean}) vs Beginner surv=${beginner.survivalSec.mean}s (hits=${beginner.hitsTaken.mean})`,
+      details: `Expert surv=${expert.survivalSec.mean}s (${expHitsPerMin.toFixed(1)} hits/min) vs Beginner surv=${beginner.survivalSec.mean}s (${begHitsPerMin.toFixed(1)} hits/min)`,
     });
 
     const overloadPassed =

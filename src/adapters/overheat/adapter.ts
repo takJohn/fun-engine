@@ -472,7 +472,7 @@ export class OverheatAdapter implements GameAdapter {
     const H = 270;
     const DECK_Y = 216;
     const dt = 0.1; // 10 Hz deterministic simulation
-    const maxTicks = 450; // 45 seconds across 3 escalating phases
+    const maxTicks = 1600; // Full 5-phase Stage 1 arc (~160s: Drop -> Gauntlet -> KILN-04 -> Bridge -> Leviathan)
 
     const mechId = String(target.parameterOverrides.mechId ?? "vanguard");
     const mechBase =
@@ -567,6 +567,9 @@ export class OverheatAdapter implements GameAdapter {
       hp: number;
       fireCd: number;
       points: number;
+      isBoss?: boolean;
+      radius?: number;
+      targetX?: number;
     }
     interface SimBullet {
       id: string;
@@ -601,28 +604,85 @@ export class OverheatAdapter implements GameAdapter {
     let nextId = 1;
     let elapsedTicks = 0;
     let outcome: PlaytestOutcome = "completed";
+    let midBossSpawned = false;
+    let finalBossSpawned = false;
+    let stageCleared = false;
 
     for (let tick = 1; tick <= maxTicks; tick++) {
       elapsedTicks = tick;
       const tMs = tick * 100;
       const stageTime = tick * dt;
+      const currentPhase =
+        stageTime < 25
+          ? 1
+          : stageTime < 55
+            ? 2
+            : stageTime < 85
+              ? 3
+              : stageTime < 115
+                ? 4
+                : 5;
 
       if (invuln > 0) invuln = Math.max(0, invuln - dt);
       if (lockout > 0) lockout = Math.max(0, lockout - dt);
       if (shoulderCd > 0) shoulderCd = Math.max(0, shoulderCd - dt);
 
-      // Deterministic wave spawning (Escalating enemy types across 45s / 3 phases)
-      const baseSpawnMod = stageTime > 30 ? 9 : stageTime > 15 ? 11 : 14;
+      const activeBoss = enemies.find((e) => e.isBoss && e.hp > 0);
+
+      // Phase 3: Spawn KILN-04 Mid-Boss
+      if (currentPhase === 3 && !midBossSpawned) {
+        midBossSpawned = true;
+        enemies.push({
+          id: `boss-kiln-${nextId++}`,
+          type: "Kiln04MidBoss",
+          x: W - 12,
+          y: 118,
+          vy: 42,
+          hp: 900,
+          fireCd: 1.0,
+          points: 5000,
+          isBoss: true,
+          radius: 20,
+          targetX: 375,
+        });
+      }
+
+      // Phase 5: Spawn Ironclad Leviathan Final Boss
+      if (currentPhase === 5 && !finalBossSpawned) {
+        finalBossSpawned = true;
+        enemies.push({
+          id: `boss-leviathan-${nextId++}`,
+          type: "IroncladLeviathan",
+          x: W - 12,
+          y: 112,
+          vy: 36,
+          hp: 1650,
+          fireCd: 1.0,
+          points: 15000,
+          isBoss: true,
+          radius: 26,
+          targetX: 385,
+        });
+      }
+
+      // Deterministic wave spawning across non-boss phases (light escort during boss fights)
+      const baseSpawnMod = activeBoss
+        ? 36
+        : currentPhase >= 4
+          ? 8
+          : currentPhase >= 2
+            ? 11
+            : 14;
       const spawnMod = Math.max(5, Math.round(baseSpawnMod * spawnIntervalMult));
       if (tick % spawnMod === 4) {
         const isSwooper = stageTime > 8 && rand() < 0.45;
-        const isTurret = stageTime > 15 && rand() < 0.4;
+        const isTurret = !activeBoss && stageTime > 18 && rand() < (currentPhase >= 4 ? 0.5 : 0.4);
         const type = isTurret
           ? "RailTurret"
           : isSwooper
             ? "SwooperDrone"
             : "ScoutDrone";
-        const count = isTurret ? 1 : 2 + Math.floor(rand() * 2);
+        const count = activeBoss ? 1 : isTurret ? 1 : 2 + Math.floor(rand() * 2);
         for (let k = 0; k < count; k++) {
           enemies.push({
             id: `e-${nextId++}`,
@@ -656,7 +716,7 @@ export class OverheatAdapter implements GameAdapter {
             visualType: e.type,
             x: Math.round(e.x),
             y: Math.round(e.y),
-            radius: 10,
+            radius: e.radius ?? 10,
           });
         }
       }
@@ -706,7 +766,7 @@ export class OverheatAdapter implements GameAdapter {
         },
         hud: {
           score,
-          phase: stageTime < 15 ? 1 : stageTime < 30 ? 2 : 3,
+          phase: currentPhase,
           stageTimeSec: Number(stageTime.toFixed(1)),
         },
         visibleEntities,
@@ -733,7 +793,8 @@ export class OverheatAdapter implements GameAdapter {
         let hitEnemy: SimEnemy | undefined;
         let bestX = Infinity;
         for (const e of enemies) {
-          if (e.x > px && e.x < W && Math.abs(e.y - py) < 15 && e.x < bestX) {
+          const hitHalfH = e.isBoss ? (e.radius ?? 22) + 8 : 15;
+          if (e.x > px && e.x < W && Math.abs(e.y - py) < hitHalfH && e.x < bestX) {
             bestX = e.x;
             hitEnemy = e;
           }
@@ -806,45 +867,93 @@ export class OverheatAdapter implements GameAdapter {
       for (let i = enemies.length - 1; i >= 0; i--) {
         const e = enemies[i]!;
         if (e.hp <= 0) {
+          if (e.type === "IroncladLeviathan") {
+            stageCleared = true;
+            score += 25000;
+            events.push({
+              timestampMs: tMs,
+              type: "stage_clear",
+              payload: { score, stageTime },
+            });
+          }
           enemies.splice(i, 1);
           continue;
         }
-        e.x -= (e.type === "SwooperDrone" ? 110 : 72) * dt;
-        e.y = Math.max(26, Math.min(DECK_Y - 14, e.y + e.vy * dt));
-        if (e.y <= 28 || e.y >= DECK_Y - 16) e.vy = -e.vy;
+        if (e.isBoss && e.targetX !== undefined) {
+          if (e.x > e.targetX) {
+            e.x = Math.max(e.targetX, e.x - 56 * dt);
+          }
+        } else {
+          e.x -= (e.type === "SwooperDrone" ? 110 : 72) * dt;
+        }
+        e.y = Math.max(32, Math.min(DECK_Y - 22, e.y + e.vy * dt));
+        if (e.y <= 34 || e.y >= DECK_Y - 24) e.vy = -e.vy;
         e.fireCd -= dt * enemyFireRateMult;
         if (e.fireCd <= 0 && e.x > px + 18 && e.x < W - 10) {
-          e.fireCd = e.type === "RailTurret" ? 0.95 : 1.2;
           const ang = Math.atan2(py - e.y, px - e.x);
-          const bSpd = 148 * bulletSpeedMult;
-          bullets.push({
-            id: `b-${nextId++}`,
-            x: e.x - 6,
-            y: e.y,
-            vx: Math.cos(ang) * bSpd,
-            vy: Math.sin(ang) * bSpd,
-            grazed: false,
-          });
-          if (e.type === "RailTurret") {
+          const bSpd = (e.isBoss ? 156 : 148) * bulletSpeedMult;
+          if (e.type === "IroncladLeviathan") {
+            e.fireCd = 0.85;
+            const spread = [-0.48, -0.32, -0.16, 0, 0.16, 0.32, 0.48];
+            for (const off of spread) {
+              bullets.push({
+                id: `b-${nextId++}`,
+                x: e.x - 14,
+                y: e.y,
+                vx: Math.cos(ang + off) * bSpd,
+                vy: Math.sin(ang + off) * bSpd,
+                grazed: false,
+              });
+            }
+          } else if (e.type === "Kiln04MidBoss") {
+            e.fireCd = 0.9;
+            const spread = [-0.36, -0.18, 0, 0.18, 0.36];
+            for (const off of spread) {
+              bullets.push({
+                id: `b-${nextId++}`,
+                x: e.x - 12,
+                y: e.y,
+                vx: Math.cos(ang + off) * bSpd,
+                vy: Math.sin(ang + off) * bSpd,
+                grazed: false,
+              });
+            }
+          } else {
+            e.fireCd = e.type === "RailTurret" ? 0.95 : 1.2;
             bullets.push({
               id: `b-${nextId++}`,
               x: e.x - 6,
               y: e.y,
-              vx: Math.cos(ang + 0.22) * bSpd,
-              vy: Math.sin(ang + 0.22) * bSpd,
+              vx: Math.cos(ang) * bSpd,
+              vy: Math.sin(ang) * bSpd,
               grazed: false,
             });
-            bullets.push({
-              id: `b-${nextId++}`,
-              x: e.x - 6,
-              y: e.y,
-              vx: Math.cos(ang - 0.22) * bSpd,
-              vy: Math.sin(ang - 0.22) * bSpd,
-              grazed: false,
-            });
+            if (e.type === "RailTurret") {
+              bullets.push({
+                id: `b-${nextId++}`,
+                x: e.x - 6,
+                y: e.y,
+                vx: Math.cos(ang + 0.22) * bSpd,
+                vy: Math.sin(ang + 0.22) * bSpd,
+                grazed: false,
+              });
+              bullets.push({
+                id: `b-${nextId++}`,
+                x: e.x - 6,
+                y: e.y,
+                vx: Math.cos(ang - 0.22) * bSpd,
+                vy: Math.sin(ang - 0.22) * bSpd,
+                grazed: false,
+              });
+            }
           }
         }
         if (e.x < -24) enemies.splice(i, 1);
+      }
+
+      if (stageCleared) {
+        outcome = "completed";
+        break;
       }
 
       // Update bullets, graze & damage
@@ -917,8 +1026,9 @@ export class OverheatAdapter implements GameAdapter {
 
     const movementEfficiency = controller.getMovementEfficiency();
     const redZoneRatio = controller.getRedZoneRatio();
+    const finalSec = elapsedTicks * dt;
     const phaseReached =
-      elapsedTicks * dt < 15 ? 1 : elapsedTicks * dt < 30 ? 2 : 3;
+      finalSec < 25 ? 1 : finalSec < 55 ? 2 : finalSec < 85 ? 3 : finalSec < 115 ? 4 : 5;
 
     controller.finishAttempt();
 
