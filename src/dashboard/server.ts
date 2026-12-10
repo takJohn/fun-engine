@@ -1858,6 +1858,7 @@ function buildDashboardHtml(): string {
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
                 <button style="margin-top:0;" onclick="launchPlayable('\${esc(v.experimentId)}', this)">▶ Play Variant</button>
                 <button style="margin-top:0;background:var(--surface-2);color:var(--cyan);border:1px solid rgba(56,189,248,0.4);" onclick="openBlindPlaytestFor('\${esc(v.experimentId)}')">🎲 Blind A/B Test</button>
+                <button style="margin-top:0;background:var(--surface-2);color:var(--green);border:1px solid rgba(52,211,153,0.38);" onclick="copyApplyPrompt('\${esc(v.title)}', '\${esc(JSON.stringify(v.parameterOverrides || {}))}', '\${esc(v.experimentId)}', this)">📋 Copy Apply Prompt</button>
                 <button style="margin-top:0;background:\${isApplied ? 'var(--surface-2)' : 'rgba(52,211,153,0.16)'};color:\${isApplied ? 'var(--muted)' : 'var(--green)'};border:1px solid \${isApplied ? 'var(--border-strong)' : 'rgba(52,211,153,0.45)'};" onclick="toggleApplied('\${esc(v.experimentId)}', \${isApplied ? 'false' : 'true'})">\${isApplied ? '↺ Unmark Applied' : '✓ Mark as Applied'}</button>
               </div>
             </div>
@@ -2593,7 +2594,12 @@ function buildDashboardHtml(): string {
               <h2 style="margin:0;">Human Playtest Feedback</h2>
               <p class="kv" style="margin:4px 0 0;">Run a randomised Blind A/B comparison in Playtest Studio to rate this build without bias.</p>
             </div>
-            \${!exp.isBaseline ? \`<button style="margin-top:0;" onclick="openBlindPlaytestFor('\${esc(exp.id)}')">🎮 Compare Blindly in Playtest Studio</button>\` : ''}
+            \${!exp.isBaseline ? \`
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button style="margin-top:0;" onclick="openBlindPlaytestFor('\${esc(exp.id)}')">🎮 Compare Blindly in Playtest Studio</button>
+                <button style="margin-top:0;background:var(--surface-2);color:var(--green);border:1px solid rgba(52,211,153,0.38);" onclick="copyApplyPrompt('\${esc(title)}', '\${esc(JSON.stringify(exp.parameterOverrides || {}))}', '\${esc(exp.id)}', this)">📋 Copy Apply Prompt</button>
+              </div>
+            \` : ''}
           </div>
           \${fbHtml ? \`<div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">\${fbHtml}</div>\` : ''}
         </div>
