@@ -1703,8 +1703,11 @@ function buildDashboardHtml(): string {
           if (activeBlindSession) {
             bodyHtml += \`
               <div class="card" style="border-color:rgba(245,183,49,0.5);">
-                <h2>Step 1 — Play Both Builds Blindly (Order Randomised)</h2>
-                <p class="kv">Identities of Build A and Build B are hidden until you submit your verdict so expectations cannot bias your feel.</p>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+                  <h2 style="margin:0;">Step 1 — Play Both Builds Blindly (Order Randomised)</h2>
+                  <button style="margin-top:0;padding:5px 10px;font-size:11.5px;background:var(--surface-2);color:var(--muted);border:1px solid var(--border-strong);" onclick="cancelBlindSession()">✕ Cancel / Pick Another</button>
+                </div>
+                <p class="kv" style="margin-top:8px;">Identities of Build A and Build B are hidden until you submit your verdict so expectations cannot bias your feel.</p>
                 <div style="display:flex;gap:12px;flex-wrap:wrap;margin:12px 0;">
                   <button style="margin-top:0;" onclick="launchBlindSlot('\${esc(activeBlindSession.id)}', 'A', this)">▶ Play Build A</button>
                   <button style="margin-top:0;background:linear-gradient(135deg,#38bdf8,#6366f1);color:#fff;" onclick="launchBlindSlot('\${esc(activeBlindSession.id)}', 'B', this)">▶ Play Build B</button>
@@ -1881,7 +1884,10 @@ function buildDashboardHtml(): string {
                 <div class="verdict-title">What Fun Engine Discovered</div>
                 <p class="verdict-sub">\${esc(rep.summary)}</p>
               </div>
-              <span class="badge promoted_candidate">\${esc(rep.status.toUpperCase())}</span>
+              <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                <span class="badge promoted_candidate">\${esc(rep.status.toUpperCase())}</span>
+                <button style="margin-top:0;background:var(--surface-2);color:var(--cyan);border:1px solid rgba(56,189,248,0.4);" onclick="selectExp('__research_memory__')">← Back to Variant Portfolio</button>
+              </div>
             </div>
             <div class="card">
               <h2>Key Discoveries</h2>
@@ -1918,6 +1924,7 @@ function buildDashboardHtml(): string {
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
               <button style="margin-top:0;" onclick="launchPlayable('\${esc(c.experimentId)}', this)">▶ Play Isolated Experiment</button>
+              <button style="margin-top:0;background:rgba(52,211,153,0.14);color:var(--green);border:1px solid rgba(52,211,153,0.38);" onclick="openBlindPlaytestFor('\${esc(c.experimentId)}')">🎲 Blind A/B Test</button>
               <button style="margin-top:0;background:var(--surface-2);color:var(--text);border:1px solid var(--border-strong);" onclick="launchPlayable('\${esc(batch.baselineExperimentId)}', this)">▶ Play Baseline (Compare)</button>
               <button style="margin-top:0;background:rgba(56,189,248,0.14);color:var(--cyan);border:1px solid rgba(56,189,248,0.35);" onclick="verifyCandidate('\${esc(c.experimentId)}', this)">🤖 Live AI Playtest &amp; Critique</button>
               <button style="margin-top:0;background:rgba(167,139,250,0.15);color:#c4b5fd;border:1px solid rgba(167,139,250,0.38);" onclick="convenePanel('\${esc(c.experimentId)}', this)">🎓 4-Specialist Panel</button>
@@ -2022,7 +2029,10 @@ function buildDashboardHtml(): string {
                 <div class="verdict-title">Human Disagreement Memory &amp; Predictive Calibration</div>
                 <p class="verdict-sub">\${esc(pm.representativenessCaveat)}</p>
               </div>
-              <span class="badge evaluated">\${pm.totalHumanJudgments} REAL JUDGMENT(S)</span>
+              <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                <span class="badge evaluated">\${pm.totalHumanJudgments} REAL JUDGMENT(S)</span>
+                \${(panels[0] || evaluations[0]) ? \`<button style="margin-top:0;background:var(--surface-2);color:var(--cyan);border:1px solid rgba(56,189,248,0.4);" onclick="selectExp('\${esc((panels[0] || evaluations[0]).id)}')">← Latest Review</button>\` : ''}
+              </div>
             </div>
 
             <div class="kpi-grid">
@@ -2557,6 +2567,11 @@ function buildDashboardHtml(): string {
         </div>
       \`;
     }
+
+    window.cancelBlindSession = function() {
+      activeBlindSession = null;
+      renderDetail();
+    };
 
     window.startBlindSession = async function(ev) {
       ev.preventDefault();
