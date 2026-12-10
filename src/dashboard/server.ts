@@ -730,7 +730,7 @@ function buildDashboardHtml(): string {
       <button id="tab-play" class="nav-pill" role="tab" onclick="setTab('play')">Playtest <span id="cnt-play" class="tab-count">0</span></button>
     </nav>
     <div class="topbar-actions">
-      <button class="topbar-refresh" onclick="load()">↻ Refresh</button>
+      <button id="topbar-refresh-btn" class="topbar-refresh" onclick="load(true)">↻ Refresh <span class="kbd" style="margin-left:4px;">R</span></button>
     </div>
   </header>
   <aside>
@@ -840,7 +840,7 @@ function buildDashboardHtml(): string {
       else if (e.key === '2') setTab('populations');
       else if (e.key === '3') setTab('evaluations');
       else if (e.key === '4') setTab('play');
-      else if (e.key.toLowerCase() === 'r') load();
+      else if (e.key.toLowerCase() === 'r') load(true);
     });
 
     window.setTab = function(tab) {
@@ -938,7 +938,15 @@ function buildDashboardHtml(): string {
       }
     };
 
-    async function load() {
+    let refreshResetTimer = null;
+    async function load(showFeedback = false) {
+      const btn = document.getElementById('topbar-refresh-btn');
+      if (btn && showFeedback) {
+        if (refreshResetTimer) clearTimeout(refreshResetTimer);
+        btn.style.borderColor = 'var(--cyan)';
+        btn.style.color = 'var(--cyan)';
+        btn.innerHTML = '↻ Refreshing...';
+      }
       const [expRes, popRes, evalRes, panelRes, labRes, calRes, humanRes, discRes] = await Promise.all([
         fetch('/api/experiments'),
         fetch('/api/populations'),
@@ -966,6 +974,17 @@ function buildDashboardHtml(): string {
       }
       renderList();
       renderDetail();
+      if (btn && showFeedback) {
+        const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        btn.style.borderColor = 'var(--green)';
+        btn.style.color = 'var(--green)';
+        btn.innerHTML = '✓ Updated ' + now;
+        refreshResetTimer = setTimeout(() => {
+          btn.style.borderColor = '';
+          btn.style.color = '';
+          btn.innerHTML = '↻ Refresh <span class="kbd" style="margin-left:4px;">R</span>';
+        }, 1800);
+      }
     }
 
     function renderList() {
