@@ -1240,27 +1240,72 @@ function buildDashboardHtml(): string {
       const jPct = Math.max(0, 100 - pPct - rPct);
       return \`
         <div class="card">
-          <h2 style="display:flex;align-items:center;gap:7px;">\${SVG.wave} Research Funnel (\${total} Single-Variable Experiments)</h2>
+          <h2 style="display:flex;align-items:center;gap:7px;">\${SVG.wave} Research Funnel &amp; Experiment Impact (\${total} Experiments)</h2>
           <div style="display:flex;height:14px;border-radius:999px;overflow:hidden;background:#0d1019;border:1px solid var(--border);margin-bottom:10px;">
             \${prom > 0 ? \`<div style="width:\${pPct}%;background:linear-gradient(90deg,#10b981,#34d399);" title="Promising: \${prom}"></div>\` : ''}
             \${ref > 0 ? \`<div style="width:\${rPct}%;background:linear-gradient(90deg,#0284c7,#38bdf8);" title="Refine/Tie: \${ref}"></div>\` : ''}
             \${rej > 0 ? \`<div style="width:\${jPct}%;background:linear-gradient(90deg,#dc2626,#f87171);" title="Rejected/Abandoned: \${rej}"></div>\` : ''}
           </div>
-          <div>
+          <div style="margin-bottom:14px;">
             <span class="legend-pill" style="border-color:#34d39955;color:#34d399;">✓ Promising &amp; Shortlisted (\${prom})</span>
             <span class="legend-pill" style="border-color:#38bdf855;color:#38bdf8;">↻ Refine / Tie (\${ref})</span>
             <span class="legend-pill" style="border-color:#f8717155;color:#f87171;">✗ Rejected / Holdout Failed (\${rej})</span>
           </div>
+          \${renderBatchImpactChart(batch)}
         </div>
       \`;
     }
 
+    function renderBatchImpactChart(batch) {
+      const iters = batch.iterations || [];
+      if (iters.length === 0) return '';
+      const rows = iters.map((it) => {
+        const deltas = it.statisticalDeltas || [];
+        const expD = deltas.find((d) => d.metric === 'expert_score');
+        const begD = deltas.find((d) => d.metric === 'beginner_score');
+        const expPct = expD && expD.meanB > 0 ? ((expD.meanA - expD.meanB) / expD.meanB) * 100 : 0;
+        const begPct = begD && begD.meanB > 0 ? ((begD.meanA - begD.meanB) / begD.meanB) * 100 : 0;
+        const label = (it.hypothesis?.title || it.experimentId).replace(/\s*\([^)]*\)/g, '').slice(0, 30);
+        const col = it.decision === 'further_investigate' ? '#34d399' : (it.decision === 'abandon' || it.decision === 'rejected_on_holdout' ? '#f87171' : '#38bdf8');
+        return { label, expPct, begPct, col };
+      });
+      const maxAbs = Math.max(25, ...rows.map((r) => Math.max(Math.abs(r.expPct), Math.abs(r.begPct))));
+      const rowH = 22;
+      const W = 760, labelW = 225, padR = 54, H = rows.length * rowH + 26;
+      const plotW = W - labelW - padR;
+      const zeroX = labelW + plotW / 2;
+      const scale = (pct) => (pct / maxAbs) * (plotW / 2);
+
+      const bars = rows.map((r, idx) => {
+        const y = 18 + idx * rowH;
+        const wExp = scale(r.expPct);
+        const xExp = wExp >= 0 ? zeroX : zeroX + wExp;
+        const wBeg = scale(r.begPct);
+        const xBeg = wBeg >= 0 ? zeroX : zeroX + wBeg;
+        const sign = r.expPct >= 0 ? '+' : '';
+        return \`
+          <text x="\${labelW - 8}" y="\${y + 11}" fill="#cbd5e1" font-size="11" text-anchor="end">\${esc(r.label)}</text>
+          <rect x="\${xBeg.toFixed(1)}" y="\${y + 1}" width="\${Math.max(1.5, Math.abs(wBeg)).toFixed(1)}" height="5" rx="2" fill="#fb923c" fill-opacity="0.7" />
+          <rect x="\${xExp.toFixed(1)}" y="\${y + 8}" width="\${Math.max(1.5, Math.abs(wExp)).toFixed(1)}" height="7" rx="2" fill="\${r.col}" />
+          <text x="\${W - 6}" y="\${y + 12}" fill="\${r.col}" font-size="10.5" font-family="ui-monospace,monospace" text-anchor="end">\${sign}\${Math.round(r.expPct)}%</text>
+        \`;
+      }).join('');
+
+      return \`
+        <div style="font-size:11px;color:var(--muted);margin-bottom:6px;display:flex;gap:14px;align-items:center;">
+          <span><span style="display:inline-block;width:10px;height:6px;background:#34d399;border-radius:2px;margin-right:4px;"></span>Expert score &Delta;% vs Baseline</span>
+          <span><span style="display:inline-block;width:10px;height:5px;background:#fb923c;border-radius:2px;margin-right:4px;"></span>Beginner score &Delta;% vs Baseline</span>
+        </div>
+        <svg viewBox="0 0 \${W} \${H}" style="width:100%;height:auto;display:block;">
+          <line x1="\${zeroX.toFixed(1)}" y1="10" x2="\${zeroX.toFixed(1)}" y2="\${H - 6}" stroke="rgba(255,255,255,0.18)" stroke-dasharray="3 3" />
+          <text x="\${zeroX.toFixed(1)}" y="10" fill="#8a93a6" font-size="10" font-family="ui-monospace,monospace" text-anchor="middle">0% (Baseline)</text>
+          \${bars}
+        </svg>
+      \`;
+    }
+
     function renderBellCurveSvg(profiles) {
-      const targetIds = ['beginner', 'intermediate', 'expert'];
-      const chosen = targetIds
-        .map((id) => profiles.find((p) => p.profileId === id))
-        .filter(Boolean);
-      const series = chosen.length >= 2 ? chosen : profiles.slice(0, 4);
+      const series = profiles.slice(0, 6);
       if (series.length === 0) return '';
 
       const colors = {
