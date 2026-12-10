@@ -1,0 +1,47 @@
+{
+  "name": "fun-engine",
+  "version": "0.1.0",
+  "description": "Powered by AI. Optimised for humans. A reusable, autonomous AI game design and experimentation framework.",
+  "type": "module",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "bin": {
+    "fun-engine": "dist/src/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "npm run build && node --test dist/tests/*.test.js",
+    "cli": "node dist/src/cli.js",
+    "dashboard": "node dist/src/cli.js dashboard",
+    "research": "node dist/src/cli.js research",
+    "verify": "node dist/src/cli.js verify-candidate",
+    "watch": "node dist/src/cli.js verify-candidate --headed",
+    "evaluate": "node dist/src/cli.js evaluate",
+    "panel": "node dist/src/cli.js panel",
+    "population": "node dist/src/cli.js population",
+    "calibration": "node dist/src/cli.js calibration-report",
+    "playtest": "node dist/src/cli.js human-playtest",
+    "preferences": "node dist/src/cli.js human-preferences",
+    "discover": "node dist/src/cli.js discover",
+    "memory": "node dist/src/cli.js research-memory"
+  },
+  "keywords": [
+    "game-design",
+    "ai",
+    "playtesting",
+    "experimentation",
+    "telemetry"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  },
+  "optionalDependencies": {
+    "playwright": "^1.65.2"
+  }
+}
