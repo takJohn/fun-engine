@@ -1688,6 +1688,9 @@ function buildDashboardHtml(): string {
             const matchBadge = s.agreedWithAutomation === true
               ? '<span class="badge promoted_candidate">✓ Matched Automated Prediction</span>'
               : (s.agreedWithAutomation === false ? '<span class="badge failed">⚡ Contradicted Automation (Logged for Calibration)</span>' : '<span class="badge evaluated">No Prior Automated Prediction</span>');
+            const applyPrompt = s.unblindedChoice === 'experiment'
+              ? buildApplyPrompt(s.experimentTitle, s.parameterOverrides, s.experimentId)
+              : '';
             bodyHtml += \`
               <div class="verdict \${s.agreedWithAutomation === false ? 'watch' : 'good'}">
                 <div>
@@ -1697,6 +1700,15 @@ function buildDashboardHtml(): string {
                 </div>
                 \${matchBadge}
               </div>
+              \${applyPrompt ? \`
+                <div class="card" style="border-color:rgba(52,211,153,0.4);">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px;">
+                    <h2 style="margin:0;">Ready to Apply to OVERHEAT? (Manual Safe Handoff)</h2>
+                    <button style="margin-top:0;background:linear-gradient(135deg,#10b981,#34d399);color:#090a0e;" onclick="copyApplyPrompt('\${esc(s.experimentTitle)}', '\${esc(JSON.stringify(s.parameterOverrides || {}))}', '\${esc(s.experimentId)}', this)">📋 Copy Apply Prompt</button>
+                  </div>
+                  <pre style="margin:0;padding:10px 12px;background:#0d1019;border:1px solid var(--border);border-radius:8px;font-size:11.5px;white-space:pre-wrap;color:#d7dce8;">\${esc(applyPrompt)}</pre>
+                </div>
+              \` : ''}
             \`;
           }
 
@@ -1814,6 +1826,15 @@ function buildDashboardHtml(): string {
               \${sess.freeText ? \`<p class="kv"><strong>Notes:</strong> \${esc(sess.freeText)}</p>\` : ''}
               \${momentsHtml ? \`<h3 style="font-size:13px;color:var(--cyan);">Reported Moments</h3><ul class="dim-list">\${momentsHtml}</ul>\` : ''}
             </div>
+            \${sess.unblindedChoice === 'experiment' ? \`
+              <div class="card" style="border-color:rgba(52,211,153,0.4);">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px;">
+                  <h2 style="margin:0;">Apply This Winning Variant to OVERHEAT</h2>
+                  <button style="margin-top:0;background:linear-gradient(135deg,#10b981,#34d399);color:#090a0e;" onclick="copyApplyPrompt('\${esc(sess.experimentTitle)}', '\${esc(JSON.stringify(sess.parameterOverrides || {}))}', '\${esc(sess.experimentId)}', this)">📋 Copy Apply Prompt</button>
+                </div>
+                <pre style="margin:0;padding:10px 12px;background:#0d1019;border:1px solid var(--border);border-radius:8px;font-size:11.5px;white-space:pre-wrap;color:#d7dce8;">\${esc(buildApplyPrompt(sess.experimentTitle, sess.parameterOverrides, sess.experimentId))}</pre>
+              </div>
+            \` : ''}
           \`;
           return;
         }
@@ -1929,6 +1950,7 @@ function buildDashboardHtml(): string {
               <button style="margin-top:0;background:rgba(56,189,248,0.14);color:var(--cyan);border:1px solid rgba(56,189,248,0.35);" onclick="verifyCandidate('\${esc(c.experimentId)}', this)">🤖 Live AI Playtest &amp; Critique</button>
               <button style="margin-top:0;background:rgba(167,139,250,0.15);color:#c4b5fd;border:1px solid rgba(167,139,250,0.38);" onclick="convenePanel('\${esc(c.experimentId)}', this)">🎓 4-Specialist Panel</button>
               <button style="margin-top:0;background:rgba(248,113,113,0.14);color:#fca5a5;border:1px solid rgba(248,113,113,0.35);" onclick="recordDisagreement('\${esc(c.experimentId)}')">⚡ Disagree / Calibrate</button>
+              <button style="margin-top:0;background:var(--surface-2);color:var(--green);border:1px solid rgba(52,211,153,0.38);" onclick="copyApplyPrompt('\${esc(c.title)}', '\${esc(JSON.stringify(c.parameterOverrides || {}))}', '\${esc(c.experimentId)}', this)">📋 Copy Apply Prompt</button>
             </div>
           </div>
         \`).join('') || '<p class="subtitle">No experiments passed blind + holdout screening in this batch.</p>';
@@ -2567,6 +2589,42 @@ function buildDashboardHtml(): string {
         </div>
       \`;
     }
+
+    function buildApplyPrompt(title, overrides, expId) {
+      const entries = Object.entries(overrides || {});
+      const changeList = entries.map(([k, v]) => {
+        if (k === 'hitstopMult') return 'Scale triggerHitstop(frames) and addShake(mag, dx, dy) in the game world by ' + v + 'x (preserving bullet readability).';
+        if (k === 'lockoutDurationMult') return 'Multiply mech post-special lockoutDuration by ' + v + 'x.';
+        if (k === 'enemyFireRateMult') return 'Scale enemy firing rate (fireCd progression) by ' + v + 'x.';
+        if (k === 'heatGainMult') return 'Multiply reactor addHeat(amount) gain by ' + v + 'x.';
+        if (k === 'bulletSpeedMult') return 'Multiply enemy bullet velocity (vx, vy) by ' + v + 'x.';
+        if (k === 'shoulderCdMult') return 'Multiply mech shoulderMaxCd by ' + v + 'x.';
+        if (k === 'speedMult') return 'Multiply mech speed and accel by ' + v + 'x.';
+        if (k === 'rateMult') return 'Multiply mech primary rateMult by ' + v + 'x.';
+        if (k === 'redZoneScoreMult') return 'Set Red Zone score multiplier to ' + v + 'x (instead of 2.0x).';
+        return 'Apply parameter override ' + k + ' = ' + JSON.stringify(v) + '.';
+      }).join('\n- ');
+      return [
+        'Apply this human-approved Fun Engine experiment to OVERHEAT (experiment ' + expId + ': ' + title + '):',
+        '',
+        '- ' + changeList,
+        '',
+        'Keep production code clean, verify the game runs without errors, and prepare a local git commit so Fun Engine can use it as the new baseline.'
+      ].join('\n');
+    }
+
+    window.copyApplyPrompt = async function(title, overridesJson, expId, btnEl) {
+      const overrides = JSON.parse(overridesJson || '{}');
+      const promptText = buildApplyPrompt(title, overrides, expId);
+      try {
+        await navigator.clipboard.writeText(promptText);
+        const orig = btnEl.textContent;
+        btnEl.textContent = '✓ Copied Prompt to Clipboard!';
+        setTimeout(() => { btnEl.textContent = orig; }, 2200);
+      } catch {
+        prompt('Copy this prompt to apply in your OVERHEAT repo:', promptText);
+      }
+    };
 
     window.cancelBlindSession = function() {
       activeBlindSession = null;
