@@ -2,6 +2,8 @@
 
 **Powered by AI. Optimised for humans.**
 
+> *Can you distill fun — like putting fun in a bottle?*
+
 Fun Engine is a reusable, game-agnostic AI game design and experimentation framework built to discover what makes video games genuinely more enjoyable, satisfying, engaging, fair, and rewarding for humans.
 
 The first supported game is **[OVERHEAT // Scrapyard Express](https://takjohn.github.io/overheat/)** (Vite + Vanilla JS + HTML5 Canvas 2D).
