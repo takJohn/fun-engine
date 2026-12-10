@@ -24,7 +24,8 @@ The first supported game is **[OVERHEAT // Scrapyard Express](https://takjohn.gi
 ## Installation
 
 ```bash
-cd /Users/takjohn/Documents/FunEngine
+git clone <your-repo-url>
+cd fun-engine
 npm install
 npx playwright install chromium
 npm run build
@@ -37,7 +38,7 @@ Configure your local OVERHEAT repository once in `.fun-engine.json` (git-ignored
   "dataDir": ".fun-engine",
   "games": {
     "overheat": {
-      "localPath": "/Users/takjohn/Documents/Antigravity/Overheat"
+      "localPath": "/path/to/Overheat"
     }
   }
 }
@@ -74,17 +75,17 @@ Configure your local OVERHEAT repository once in `.fun-engine.json` (git-ignored
 
 ## Typical Experimentation Cycle
 
-1. **Discover & Screen Ideas (`~5s`)** — `npm run research`  
-   Proposes 12 single-variable experiments, screens them across all 6 player profiles, runs blind A/B critic comparisons + independent holdout checks, and shortlists the top 2–3 distinct candidates (while permanently recording rejected ideas).
+1. **Discover & Screen Ideas (`~5–15s`)** — `npm run research` *(Refinement)* or `npm run discover` *(Exploration)*  
+   Screens hypotheses across all 6 player profiles, runs blind A/B critic comparisons + exact reserved holdout checks (`9001..9551`), explores mechanic combinations and revisitable ideas, and updates persistent Research Memory.
 2. **Watch the Agents Play & Critique the Top Winner (`~60s`)** — `npm run watch` *(or `npm run verify` for headless)*  
-   Auto-selects the top shortlisted candidate, lets Beginner & Expert play it live in Chromium (recording WebM videos & screenshots), and runs both the **8-Dimension Critic** and **4-Specialist RAG Panel** on those live runs.
+   Runs matched live Chromium verification (pinning **both** Baseline and Candidate to the recorded commit with identical profiles and seeds, recording WebM videos, screenshots & Web Audio telemetry), followed by the **8-Dimension Critic** and **4-Specialist RAG Panel**.
 3. **Inspect & Playtest It Yourself** — `npm run dashboard` (`http://127.0.0.1:4173/`)  
-   - **`Play` (`5`)**: Run **Blind A/B Playtests** (Build A vs. Build B in randomised order), log quick ratings and standout enjoyable/frustrating moments, and inspect, edit, or revert the evolving **Human Preference Model**.
-   - **`Lab` (`4`)**: Click **▶ Play Isolated Experiment** vs **▶ Play Baseline (Compare)** to feel the difference yourself, or trigger live AI playtests & panel reviews on other candidates.
-   - **`Eval` (`3`)**: Review the 4-Specialist Panel's cited design principles, disagreements, and 8-dimension breakdown.
-   - **`Exp` (`1`)**: Watch recorded replays and log your **Human Playtest Feedback** (human enjoyment is the ultimate ground truth).
+   - **`Lab` (`1`)**: Browse **Batches**, **Discovery** (Distinct Variant Portfolio & Periodic Reports), and **Builds**; launch isolated builds in one click.
+   - **`Players` (`2`)**: Inspect Skill × Personality Bell Curves, effect sizes, and profile validation checks.
+   - **`Critics` (`3`)**: Review the 8-Dimension Quality Radar, 4-Specialist STG Panel, and Critic Calibration history.
+   - **`Playtest` (`4`)**: Run **Blind A/B Playtests** (Build A vs. Build B in randomised order), log quick ratings and standout enjoyable/frustrating moments, and inspect, edit, or revert the evolving **Human Preference Model**.
 4. **Decide (Manual Only)**  
-   If a candidate genuinely feels more enjoyable, manually apply that change to your production game repo — Fun Engine never auto-merges or publishes experimental changes. Then run `npm run research` to start the next cycle.
+   If a candidate genuinely feels more enjoyable, manually apply and commit that change in your production game repo — Fun Engine never auto-merges or publishes experimental changes. Then run `npm run research` or `npm run discover` to start the next cycle.
 
 ## Complete `npm` Command Reference
 
@@ -94,7 +95,7 @@ Configure your local OVERHEAT repository once in `.fun-engine.json` (git-ignored
 | --- | --- |
 | `npm run build` | Compiles TypeScript (`src/` and `tests/`) into `dist/`. |
 | `npm run typecheck` | Runs strict TypeScript type-checking (`tsc --noEmit`) without emitting files. |
-| `npm test` | Builds the project and runs the full automated test suite (13 tests). |
+| `npm test` | Builds the project and runs the full automated test suite (17 tests). |
 
 ### Fun Engine CLI (`npm run cli -- <command> [flags]`)
 
@@ -194,17 +195,31 @@ npm run cli -- panel [experimentId] --game overheat --llm auto
 ```
 *Flags:* `--iterations <10-20>`, `--attempts <n>`, `--max-seconds <n>`, `--max-runs <n>`, `--max-llm-calls <n>`, `--max-cost-usd <n>`, `--designer-llm`, `--critic-llm`. Open the dashboard **Lab** tab (`4`) to inspect promising candidates and click **▶ Play Isolated Experiment** to playtest them live!
 
-#### 6. Human Calibration & Playtest Feedback
+#### 6. Human Blind A/B Playtesting, Preference Learning & Open-Ended Discovery (Phases 5–6)
 ```bash
+# Start a randomised Blind A/B human playtest session (or use the dashboard Playtest tab `4`)
+npm run playtest
+npm run playtest -- <experimentId> --tester "Your Name" --role owner
+
+# Inspect, edit, or revert the multi-tester Human Preference Model
+npm run preferences
+npm run preferences -- --add-belief "Snappier recovery improves feel without lowering difficulty" --scope collective
+npm run preferences -- --revert 2
+
+# Run an open-ended Phase 6 discovery session (Exploration or Refinement) with checkpoints & Markdown reports
+npm run discover
+npm run discover -- --mode refinement --iterations 8
+npm run discover -- --resume <sessionId>
+npm run discover -- --cancel <sessionId>
+
+# Inspect cross-game Research Memory & Distinct Variant Portfolio
+npm run memory
+
 # Record a real human playthrough to calibrate simulated profiles
-npm run cli -- calibrate --label "Tak" --skill expert --score 145000 --survival 45 --hits 1 --phase 2 --seed 2026 --notes "Felt great with audio"
+npm run cli -- calibrate --label "Player" --skill expert --score 145000 --survival 45 --hits 1 --phase 2 --seed 2026 --notes "Felt great with audio"
 
 # View persistent baseline & experiment history (including failures)
-npm run cli -- history
 npm run cli -- history --game overheat
-
-# Record human playtest feedback on an experiment (1-5 ratings)
-npm run cli -- feedback <experimentId> --enjoyment 5 --fairness 4 --satisfaction 5 --replay true --prefer experiment --reviewer "Tak" --notes "Red Zone rhythm feels super rewarding"
 ```
 
 #### 7. Global Flags & Help
