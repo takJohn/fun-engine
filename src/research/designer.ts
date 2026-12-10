@@ -396,13 +396,15 @@ export class ResearchDesignerRole {
   async proposeNext(input: {
     game: GameDescriptor;
     priorIterations: ResearchIterationRecord[];
+    alreadyAppliedOverrides?: ParameterOverrides[];
     allowLLMCall: boolean;
   }): Promise<{ hypothesis: ResearchHypothesis | null; usedLLM: boolean }> {
-    const testedSignatures = new Set(
-      input.priorIterations.map((it) =>
+    const testedSignatures = new Set([
+      ...input.priorIterations.map((it) =>
         JSON.stringify(it.parameterOverrides),
       ),
-    );
+      ...(input.alreadyAppliedOverrides ?? []).map((ov) => JSON.stringify(ov)),
+    ]);
 
     const humanState = this.humanFeedbackStore
       ? await this.humanFeedbackStore.getState()

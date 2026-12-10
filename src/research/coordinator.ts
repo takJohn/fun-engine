@@ -138,6 +138,12 @@ export class ResearchCoordinator {
     };
     await this.opts.store.saveExperiment(baselineRecord);
 
+    const priorApplied = (
+      await this.opts.store.listExperiments({ gameId: adapter.descriptor.id })
+    )
+      .filter((e) => !e.isBaseline && e.status === "promoted_candidate")
+      .map((e) => e.parameterOverrides);
+
     const iterations: ResearchIterationRecord[] = [];
     const keptWorkspaces = new Map<string, ExperimentRecord>();
 
@@ -162,6 +168,7 @@ export class ResearchCoordinator {
         await this.opts.designer.proposeNext({
           game: adapter.descriptor,
           priorIterations: iterations,
+          alreadyAppliedOverrides: priorApplied,
           allowLLMCall: canCallLLM,
         });
 

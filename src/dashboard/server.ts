@@ -1842,22 +1842,27 @@ function buildDashboardHtml(): string {
       if (activeTab === 'research' && labSubView === 'discovery') {
         const mem = discoveryData.memory || {};
         if (selectedId === '__research_memory__') {
-          const variants = (mem.variantPortfolio || []).map((v) => \`
-            <div class="dim-card \${v.holdoutConfirmed ? 'strong' : 'mixed'}">
+          const variants = (mem.variantPortfolio || []).map((v) => {
+            const expRec = experiments.find((e) => e.id === v.experimentId);
+            const isApplied = expRec?.status === 'promoted_candidate';
+            return \`
+            <div class="dim-card \${v.holdoutConfirmed ? 'strong' : 'mixed'}" style="\${isApplied ? 'opacity:0.72;border-color:rgba(52,211,153,0.45);' : ''}">
               <div class="dim-head">
                 <div>
                   <div class="exp-id">\${esc(v.niche)} &middot; \${esc(v.category)}</div>
                   <div class="dim-title" style="margin-top:3px;">\${esc(v.title)}</div>
                 </div>
-                <span class="badge \${v.holdoutConfirmed ? 'promoted_candidate' : 'awaiting_human_review'}">\${v.holdoutConfirmed ? '✓ Holdout Confirmed' : 'Playtest Candidate'}</span>
+                <span class="badge \${isApplied || v.holdoutConfirmed ? 'promoted_candidate' : 'awaiting_human_review'}">\${isApplied ? '✓ Applied to Game' : (v.holdoutConfirmed ? '✓ Holdout Confirmed' : 'Playtest Candidate')}</span>
               </div>
               <p class="kv" style="margin:0;">\${esc(v.whyDistinct)}</p>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
                 <button style="margin-top:0;" onclick="launchPlayable('\${esc(v.experimentId)}', this)">▶ Play Variant</button>
                 <button style="margin-top:0;background:var(--surface-2);color:var(--cyan);border:1px solid rgba(56,189,248,0.4);" onclick="openBlindPlaytestFor('\${esc(v.experimentId)}')">🎲 Blind A/B Test</button>
+                <button style="margin-top:0;background:\${isApplied ? 'var(--surface-2)' : 'rgba(52,211,153,0.16)'};color:\${isApplied ? 'var(--muted)' : 'var(--green)'};border:1px solid \${isApplied ? 'var(--border-strong)' : 'rgba(52,211,153,0.45)'};" onclick="toggleApplied('\${esc(v.experimentId)}', \${isApplied ? 'false' : 'true'})">\${isApplied ? '↺ Unmark Applied' : '✓ Mark as Applied'}</button>
               </div>
             </div>
-          \`).join('');
+          \`;
+          }).join('');
           const interRows = (mem.mechanicInteractions || []).map((m) => \`
             <tr>
               <td><span class="badge \${m.outcome === 'synergistic' ? 'promoted_candidate' : (m.outcome === 'antagonistic' ? 'failed' : 'evaluated')}">\${esc(m.outcome.toUpperCase())}</span></td>
@@ -1929,14 +1934,17 @@ function buildDashboardHtml(): string {
           main.innerHTML = '<p class="empty">Select a research batch on the left (or run <code>npm run research</code>).</p>';
           return;
         }
-        const candCards = (batch.promisingCandidates || []).map((c) => \`
-          <div class="dim-card strong">
+        const candCards = (batch.promisingCandidates || []).map((c) => {
+          const expRec = experiments.find((e) => e.id === c.experimentId);
+          const isApplied = expRec?.status === 'promoted_candidate';
+          return \`
+          <div class="dim-card strong" style="\${isApplied ? 'opacity:0.72;border-color:rgba(52,211,153,0.45);' : ''}">
             <div class="dim-head">
               <div>
                 <div class="exp-id">\${esc(c.area.replace(/_/g, ' '))} &middot; <code>\${esc(JSON.stringify(c.parameterOverrides))}</code></div>
                 <div class="dim-title" style="margin-top:3px;">\${esc(c.title)}</div>
               </div>
-              <span class="badge \${c.holdoutVerified ? 'promoted_candidate' : 'awaiting_human_review'}">\${c.holdoutVerified ? '✓ Holdout Confirmed' : (c.area === 'audiovisual_feedback' ? 'Human Feel Check' : 'Holdout Inconclusive (Playtest)')}</span>
+              <span class="badge \${isApplied || c.holdoutVerified ? 'promoted_candidate' : 'awaiting_human_review'}">\${isApplied ? '✓ Applied to Game' : (c.holdoutVerified ? '✓ Holdout Confirmed' : (c.area === 'audiovisual_feedback' ? 'Human Feel Check' : 'Holdout Inconclusive (Playtest)'))}</span>
             </div>
             <p class="kv" style="margin:0;">\${esc(c.explanation)}</p>
             <div>
@@ -1951,9 +1959,11 @@ function buildDashboardHtml(): string {
               <button style="margin-top:0;background:rgba(167,139,250,0.15);color:#c4b5fd;border:1px solid rgba(167,139,250,0.38);" onclick="convenePanel('\${esc(c.experimentId)}', this)">🎓 4-Specialist Panel</button>
               <button style="margin-top:0;background:rgba(248,113,113,0.14);color:#fca5a5;border:1px solid rgba(248,113,113,0.35);" onclick="recordDisagreement('\${esc(c.experimentId)}')">⚡ Disagree / Calibrate</button>
               <button style="margin-top:0;background:var(--surface-2);color:var(--green);border:1px solid rgba(52,211,153,0.38);" onclick="copyApplyPrompt('\${esc(c.title)}', '\${esc(JSON.stringify(c.parameterOverrides || {}))}', '\${esc(c.experimentId)}', this)">📋 Copy Apply Prompt</button>
+              <button style="margin-top:0;background:\${isApplied ? 'var(--surface-2)' : 'linear-gradient(135deg,#10b981,#34d399)'};color:\${isApplied ? 'var(--muted)' : '#090a0e'};border:1px solid \${isApplied ? 'var(--border-strong)' : 'transparent'};" onclick="toggleApplied('\${esc(c.experimentId)}', \${isApplied ? 'false' : 'true'})">\${isApplied ? '↺ Unmark Applied' : '✓ Mark as Applied'}</button>
             </div>
           </div>
-        \`).join('') || '<p class="subtitle">No experiments passed blind + holdout screening in this batch.</p>';
+        \`;
+        }).join('') || '<p class="subtitle">No experiments passed blind + holdout screening in this batch.</p>';
 
         const iterRows = (batch.iterations || []).map((it) => {
           const decBadge = it.decision === 'further_investigate'
@@ -2626,6 +2636,16 @@ function buildDashboardHtml(): string {
       }
     };
 
+    window.toggleApplied = async function(expId, applied) {
+      const res = await fetch('/api/experiments/' + encodeURIComponent(expId) + '/mark-applied', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ applied }),
+      });
+      if (!res.ok) { alert('Could not update experiment status'); return; }
+      await load();
+    };
+
     window.cancelBlindSession = function() {
       activeBlindSession = null;
       renderDetail();
@@ -3081,6 +3101,25 @@ export function startDashboardServer(options: DashboardOptions): Promise<{
           },
         });
         sendJson(res, 200, { experimentId: expId, url: target.launchUrl });
+        return;
+      }
+
+      const appliedMatch = reqUrl.pathname.match(
+        /^\/api\/experiments\/([^/]+)\/mark-applied$/,
+      );
+      if (req.method === "POST" && appliedMatch) {
+        const expId = decodeURIComponent(appliedMatch[1]!);
+        const record = await options.store.getExperiment(expId);
+        if (!record) {
+          sendJson(res, 404, { error: `Experiment not found: ${expId}` });
+          return;
+        }
+        const body = JSON.parse(await readBody(req)) as { applied?: boolean };
+        const applied = body.applied !== false;
+        record.status = applied ? "promoted_candidate" : "awaiting_human_review";
+        record.updatedAt = new Date().toISOString();
+        await options.store.saveExperiment(record);
+        sendJson(res, 200, { experimentId: expId, status: record.status });
         return;
       }
 
