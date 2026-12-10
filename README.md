@@ -2,7 +2,7 @@
 
 **Powered by AI. Optimised for humans.**
 
-> *Can you distill fun — like putting fun in a bottle?*
+> *Can you distill fun? Like putting fun in a bottle?*
 
 Fun Engine is a reusable, game-agnostic AI game design and experimentation framework built to discover what makes video games genuinely more enjoyable, satisfying, engaging, fair, and rewarding for humans.
 
