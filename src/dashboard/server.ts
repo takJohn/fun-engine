@@ -1624,7 +1624,10 @@ function buildDashboardHtml(): string {
                 <div class="verdict-title">Inspectable, Editable &amp; Reversible Understanding of Gameplay Quality</div>
                 <p class="verdict-sub">\${esc(st.representativenessWarning)}</p>
               </div>
-              <span class="badge evaluated">v\${st.version}</span>
+              <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                <span class="badge evaluated">v\${st.version}</span>
+                <button style="margin-top:0;background:var(--surface-2);color:var(--cyan);border:1px solid rgba(56,189,248,0.4);" onclick="selectExp('__blind_ab_studio__')">← Back to Blind A/B Studio</button>
+              </div>
             </div>
             <div class="card" style="border-color:rgba(52,211,153,0.3);">
               <h2>Ethics Guardrail</h2>
@@ -1790,7 +1793,10 @@ function buildDashboardHtml(): string {
                 <div class="verdict-title">Chose \${esc((sess.unblindedChoice || '').toUpperCase())} — \${esc(sess.experimentTitle)}</div>
                 <p class="verdict-sub">Build A = \${esc(sess.mapping?.slotA)} &middot; Build B = \${esc(sess.mapping?.slotB)} &middot; Automated prediction = \${esc(sess.automatedPrediction?.predictedPreference || 'unknown')}</p>
               </div>
-              <span class="badge \${sess.agreedWithAutomation === false ? 'failed' : 'promoted_candidate'}">\${sess.agreedWithAutomation === true ? 'Matched AI' : (sess.agreedWithAutomation === false ? 'Contradicted AI' : 'Unpredicted')}</span>
+              <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                <span class="badge \${sess.agreedWithAutomation === false ? 'failed' : 'promoted_candidate'}">\${sess.agreedWithAutomation === true ? 'Matched AI' : (sess.agreedWithAutomation === false ? 'Contradicted AI' : 'Unpredicted')}</span>
+                <button style="margin-top:0;background:var(--surface-2);color:var(--cyan);border:1px solid rgba(56,189,248,0.4);" onclick="selectExp('__blind_ab_studio__')">← Back to Blind A/B Studio</button>
+              </div>
             </div>
             <div class="card">
               <h2>Structured Ratings</h2>
