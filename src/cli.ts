@@ -870,10 +870,15 @@ async function main(): Promise<void> {
       console.log(`Fun Engine Dashboard running at ${srv.url}`);
       console.log("Press Ctrl+C to stop.");
       await new Promise<void>((resolve) => {
-        process.on("SIGINT", async () => {
-          await srv.close();
+        let closing = false;
+        const shutdown = async () => {
+          if (closing) return;
+          closing = true;
+          await srv.close().catch(() => {});
           resolve();
-        });
+        };
+        process.once("SIGINT", shutdown);
+        process.once("SIGTERM", shutdown);
       });
       return;
     }

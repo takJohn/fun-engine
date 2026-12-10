@@ -3389,8 +3389,16 @@ export function startDashboardServer(options: DashboardOptions): Promise<{
             await srv.cleanup().catch(() => {});
           }
           activePlayableServers.clear();
+          if (!server.listening) return;
+          server.closeAllConnections?.();
           await new Promise<void>((resClose, rejClose) =>
-            server.close((e) => (e ? rejClose(e) : resClose())),
+            server.close((e) => {
+              if (e && (e as NodeJS.ErrnoException).code !== "ERR_SERVER_NOT_RUNNING") {
+                rejClose(e);
+              } else {
+                resClose();
+              }
+            }),
           );
         },
       });
