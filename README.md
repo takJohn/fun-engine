@@ -6,6 +6,8 @@ Fun Engine is a reusable, game-agnostic AI game design and experimentation frame
 
 The first supported game is **[OVERHEAT // Scrapyard Express](https://takjohn.github.io/overheat/)** (Vite + Vanilla JS + HTML5 Canvas 2D).
 
+![Fun Engine Dashboard](docs/dashboard.jpg)
+
 ## Core Principles
 
 - **Human enjoyment is the ultimate evaluation criterion.** Automated telemetry and metrics are explicitly labeled as imperfect proxies (`isProxy: true`) with documented caveats.
