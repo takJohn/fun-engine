@@ -123,7 +123,7 @@ function printHelp(): void {
 Usage:
   fun-engine games
   fun-engine profiles
-  fun-engine population [--game overheat] [--mech vanguard|razorwing|juggernaut|all] [--profiles beginner,intermediate,expert,aggressive,cautious,exploratory] [--attempts 6] [--mode simulated|browser] [--duration 45] [--headed]
+  fun-engine population [--game overheat] [--stage 1|2|3|all] [--mech vanguard|razorwing|juggernaut|all] [--profiles beginner,intermediate,expert,aggressive,cautious,exploratory] [--attempts 6] [--mode simulated|browser] [--duration 45] [--headed]
   fun-engine evaluate   [--game overheat] [--llm auto|mock|gemini]
   fun-engine research   [--game overheat] [--iterations 12] [--attempts 6] [--max-seconds 180] [--max-runs 1500] [--max-llm-calls 24] [--max-cost-usd 1.0] [--designer-llm auto|mock|gemini] [--critic-llm auto|mock|gemini]
   fun-engine verify-candidate <experimentId> [--profiles beginner,expert] [--duration 30] [--headed] [--llm auto|mock|gemini]
@@ -365,11 +365,15 @@ async function main(): Promise<void> {
         mechFlag === "all"
           ? ["vanguard", "razorwing", "juggernaut"]
           : [mechFlag];
+      const stageFlag = flags.stage ?? "1";
+      const stagesToRun =
+        stageFlag === "all" ? [1, 2, 3] : [Math.max(1, Math.min(3, Number(stageFlag) || 1))];
 
+      for (const stageNum of stagesToRun) {
       for (const mechId of mechsToRun) {
         if (mode === "browser") {
           console.log(
-            `\nStarting ${mechId.toUpperCase()} (${selectedProfiles.length} profile(s) x ${attemptsPerProfile} attempt(s), ${flags.headed === "true" ? "headed" : "headless"} browser)...`,
+            `\nStarting STAGE ${stageNum} · ${mechId.toUpperCase()} (${selectedProfiles.length} profile(s) x ${attemptsPerProfile} attempt(s), ${flags.headed === "true" ? "headed" : "headless"} browser)...`,
           );
         }
         const report = await runner.run(adapter, {
@@ -377,14 +381,14 @@ async function main(): Promise<void> {
           attemptsPerProfile,
           mode,
           maxDurationMs,
-          parameterOverrides: { mechId },
+          parameterOverrides: { mechId, stageNum },
           playwright: pw,
           onProgress:
             mode === "browser"
               ? (ev) => {
                   if (ev.phase === "start") {
                     process.stdout.write(
-                      `  [${ev.runIndex}/${ev.totalRuns}] ${mechId.toUpperCase()} · ${ev.profileId} (attempt ${ev.attemptNumber}/${ev.attemptsPerProfile}, seed ${ev.seed})... `,
+                      `  [${ev.runIndex}/${ev.totalRuns}] S${stageNum} · ${mechId.toUpperCase()} · ${ev.profileId} (attempt ${ev.attemptNumber}/${ev.attemptsPerProfile}, seed ${ev.seed})... `,
                     );
                   } else if (ev.behavior) {
                     console.log(
@@ -396,7 +400,7 @@ async function main(): Promise<void> {
         });
 
         console.log(
-          `\nPopulation Study: ${report.id} (${report.mode}, mech=${mechId.toUpperCase()}, ${report.attemptsPerProfile} attempts/profile)`,
+          `\nPopulation Study: ${report.id} (${report.mode}, stage=${stageNum}, mech=${mechId.toUpperCase()}, ${report.attemptsPerProfile} attempts/profile)`,
         );
         console.log(`Notice: ${report.approximateHumanModelNotice}\n`);
         console.log(
@@ -433,6 +437,7 @@ async function main(): Promise<void> {
             console.log(`  - ${d}`);
           }
         }
+      }
       }
       return;
     }

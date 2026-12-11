@@ -137,6 +137,10 @@ npm run cli -- population
 # Controlled 15-seed study including orthogonal Skill x Personality profiles
 npm run cli -- population --profiles beginner,intermediate,expert,aggressive,cautious,exploratory,beginner-aggressive,expert-aggressive --attempts 15
 
+# Compare all 3 OVERHEAT stages (Stage 1: Scrapyard Express, Stage 2: Sky Foundry, Stage 3: Reactor Citadel)
+npm run population -- --stage all --attempts 10
+npm run population -- --mode browser --stage all --profiles beginner,expert --attempts 1 --duration 45 --headed
+
 # Compare all 3 OVERHEAT mechs (Vanguard, Razorwing, Juggernaut)
 npm run cli -- population --mech all --profiles beginner,intermediate,expert --attempts 8
 

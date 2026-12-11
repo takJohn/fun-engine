@@ -352,14 +352,26 @@ export class HumanLikeController {
             const totalT = lagSec + dtStep;
             const tx = et.entity.x + et.estVx * totalT;
             const ty = et.entity.y + et.estVy * totalT;
-            const hitboxPad = et.entity.kind === "enemy" ? 16 : 12;
+            const hitboxPad =
+              et.entity.kind === "obstacle"
+                ? 18
+                : et.entity.kind === "enemy"
+                  ? 16
+                  : 12;
             const radius =
-              (et.entity.radius ?? (et.entity.kind === "enemy" ? 14 : 4)) +
+              (et.entity.radius ??
+                (et.entity.kind === "obstacle"
+                  ? 16
+                  : et.entity.kind === "enemy"
+                    ? 14
+                    : 4)) +
               hitboxPad;
             const d = Math.hypot(tx - nx, ty - ny) - radius;
             if (d < minClearance) minClearance = d;
             if (d < 0) {
-              safetyPenalty += (1200 + Math.abs(d) * 60) * safetyWeight;
+              const hazardBoost = et.entity.kind === "obstacle" ? 1.6 : 1.0;
+              safetyPenalty +=
+                (1200 + Math.abs(d) * 60) * safetyWeight * hazardBoost;
             } else if (d < 26) {
               safetyPenalty +=
                 (26 - d) * (dtStep <= 0.18 ? 14 : 6) * safetyWeight;

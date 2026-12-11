@@ -82,7 +82,7 @@ interface PlaywrightModule {
             up: (key: string) => Promise<void>;
             press: (key: string) => Promise<void>;
           };
-          evaluate: <T>(fn: () => T) => Promise<T>;
+          evaluate: <T, A = undefined>(fn: (arg: A) => T, arg?: A) => Promise<T>;
         }>;
         close: () => Promise<void>;
       }>;
@@ -704,6 +704,19 @@ export class PlaywrightPlaytester implements Playtester {
       for (let i = 0; i < mechSteps; i++) {
         await pressKey("ArrowRight", 50);
         await page.waitForTimeout(110);
+      }
+
+      // Select target stage on Loadout screen (Stage 1 / Stage 2 / Stage 3)
+      const stageNum = Number(target.parameterOverrides.stageNum ?? 1);
+      if (stageNum === 2 || stageNum === 3) {
+        await page.evaluate(
+          (sNum: number) => {
+            const btn = document.getElementById(`btn-stage-${sNum}`);
+            if (btn) btn.click();
+          },
+          stageNum,
+        );
+        await page.waitForTimeout(120);
       }
 
       await pressKey("Enter", 60);

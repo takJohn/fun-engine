@@ -448,6 +448,31 @@ export function recordFunEngineFrame(gameState, world, stage) {
       });
     }
   }
+  for (let i = 0; i < world.enemies.length; i++) {
+    const e = world.enemies[i];
+    if (!e || e.dead) continue;
+    if (e.beamState === 'charge' || e.beamState === 'fire') {
+      const by = Math.round(e.beamY ?? e.y ?? 135);
+      const bx = Math.round(e.x ?? SCREEN_W);
+      const isFiring = e.beamState === 'fire';
+      const beamRad = isFiring ? 20 : 14;
+      const vType = isFiring ? 'plasma_beam_active' : 'plasma_beam_charge';
+      // Sample visible beam corridor near the player's X so controllers dodge vertically out of the danger lane
+      const sampleXs = [Math.max(18, Math.min(bx, Math.round(p.x))), Math.max(18, Math.round((p.x + bx) * 0.5))];
+      for (let s = 0; s < sampleXs.length; s++) {
+        visibleEntities.push({
+          id: 'beam-' + i + '-' + s,
+          kind: 'obstacle',
+          visualType: vType,
+          x: sampleXs[s],
+          y: by,
+          vx: 0,
+          vy: 0,
+          radius: beamRad,
+        });
+      }
+    }
+  }
   for (let i = 0; i < world.pickups.length; i++) {
     const pk = world.pickups[i];
     if (!pk) continue;
@@ -490,6 +515,7 @@ export function recordFunEngineFrame(gameState, world, stage) {
   // Live state snapshot for Playwright playtester & observers
   window.__FUN_ENGINE_STATE__ = {
     gameState,
+    stageNum: world.stageNum || 1,
     stageTime,
     score: world.score,
     chain: world.chain,

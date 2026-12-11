@@ -214,6 +214,17 @@ export const OVERHEAT_TUNABLE_PARAMETERS: TunableParameter[] = [
     description:
       "Phase 6 control scheme experiment: twin_pulse_focus (precision focus cadence), auto_vent_assist (auto-triggers vent at 100%), or snap_dodge_boost (extra-snappy reversal counter-thrust).",
   },
+  {
+    key: "stageNum",
+    label: "Stage Number",
+    type: "number",
+    defaultValue: 1,
+    min: 1,
+    max: 3,
+    step: 1,
+    description:
+      "Target OVERHEAT stage: 1 = Scrapyard Express (opening_stage), 2 = Sky Foundry (mid_game), 3 = Reactor Citadel (endgame).",
+  },
 ];
 
 export function resolveOverheatSource(options?: {

@@ -572,9 +572,22 @@ export class PopulationRunner {
 
     const statisticalComparisons = computePopulationComparisons(summaries);
     const differentiationChecks = validateProfileDifferentiation(summaries);
+    const stageNumOverride = Number(overrides.stageNum ?? 0);
+    const resolvedProgressionTarget =
+      stageNumOverride === 2
+        ? {
+            ...adapter.descriptor.progressionTarget,
+            stageRole: "mid_game" as const,
+          }
+        : stageNumOverride === 3
+          ? {
+              ...adapter.descriptor.progressionTarget,
+              stageRole: "endgame" as const,
+            }
+          : adapter.descriptor.progressionTarget;
     const stageProgressionAssessment = assessStageProgression(
       summaries,
-      adapter.descriptor.progressionTarget,
+      resolvedProgressionTarget,
     );
     const report: PopulationRunReport = {
       id: reportId,

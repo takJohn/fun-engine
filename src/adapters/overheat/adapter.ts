@@ -510,8 +510,17 @@ export class OverheatAdapter implements GameAdapter {
     const lockoutMult =
       Number(target.parameterOverrides.lockoutDurationMult ?? 1.0) *
       (gameMode === "overdrive_blitz" ? 0.72 : 1.0);
+    const stageNum = Math.max(
+      1,
+      Math.min(3, Math.round(Number(target.parameterOverrides.stageNum ?? 1))),
+    );
+    const stageFireScale = stageNum === 3 ? 1.28 : stageNum === 2 ? 1.15 : 1.0;
+    const stageSpeedScale = stageNum === 3 ? 1.14 : stageNum === 2 ? 1.07 : 1.0;
+    const stageSpawnScale = stageNum === 3 ? 0.84 : stageNum === 2 ? 0.92 : 1.0;
+
     const enemyFireRateMult =
       Number(target.parameterOverrides.enemyFireRateMult ?? 1.0) *
+      stageFireScale *
       (enemyBehaviorMod === "telegraphed_burst"
         ? 0.82
         : enemyBehaviorMod === "flanking_pressure"
@@ -519,6 +528,7 @@ export class OverheatAdapter implements GameAdapter {
           : 1.0);
     const bulletSpeedMult =
       Number(target.parameterOverrides.bulletSpeedMult ?? 1.0) *
+      stageSpeedScale *
       (gameMode === "bullet_time_vent"
         ? 0.88
         : enemyBehaviorMod === "telegraphed_burst"
@@ -526,6 +536,7 @@ export class OverheatAdapter implements GameAdapter {
           : 1.0);
     const spawnIntervalMult =
       Number(target.parameterOverrides.spawnIntervalMult ?? 1.0) *
+      stageSpawnScale *
       (enemyBehaviorMod === "kamikaze_swarm" ? 0.82 : 1.0);
     const grazeHeatVentMult =
       Number(target.parameterOverrides.grazeHeatVentMult ?? 1.0) *
