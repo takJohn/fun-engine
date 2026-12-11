@@ -168,8 +168,8 @@ export class OverheatAdapter implements GameAdapter {
       );
 
       mainSrc = mainSrc.replace(
-        "world = new GameWorld(sprites, getSelectedMech());",
-        "world = new GameWorld(sprites, applyFunEngineOverrides(getSelectedMech()));\n  attachFunEngineWorld(world);",
+        /world = new GameWorld\(sprites, getSelectedMech\(\)(,\s*stageNum)?\);/,
+        "world = new GameWorld(sprites, applyFunEngineOverrides(getSelectedMech())$1);\n  attachFunEngineWorld(world);",
       );
 
       mainSrc = mainSrc.replace(

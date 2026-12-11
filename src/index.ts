@@ -182,3 +182,12 @@ export {
   type DiscoveryEngineOptions,
   type RunDiscoveryOptions,
 } from "./discovery/session.js";
+
+// Effectiveness Benchmark & Ablation Framework
+export {
+  runEffectivenessBenchmark,
+  type BenchmarkArmResult,
+  type AblationResult,
+  type EffectivenessBenchmarkReport,
+  type RunBenchmarkOptions,
+} from "./benchmark/effectiveness.js";

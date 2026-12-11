@@ -76,7 +76,8 @@ Configure your local OVERHEAT repository once in `.fun-engine.json` (git-ignored
 | `npm run discover` | Runs a **Phase 6 Open-Ended Discovery Session** (`--mode exploration` or `--mode refinement`) with checkpoints, combinations, revisits, and a periodic Markdown report. |
 | `npm run memory` | Inspects the **Phase 6 Cross-Game Research Memory** (distinct variant portfolio, mechanic interactions, principles, contradictions, and open questions). |
 | `npm run export -- <expId>` | **Level A Baker:** Exports a standalone copy of the game with the experiment's changes baked cleanly into source files + a ready-to-apply `.patch` file (never touches production). |
-| `npm test` | Builds and runs all 18 automated tests. |
+| `npm run benchmark` | Runs the controlled **Effectiveness Benchmark & Ablation Study** (Direct AI Coding Agent vs. Full Fun Engine) and writes `docs/EFFECTIVENESS_BENCHMARK.md`. |
+| `npm test` | Builds and runs all 20 automated tests. |
 
 ## Typical Experimentation Cycle
 
@@ -238,3 +239,4 @@ npm run cli -- history --game overheat
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System architecture, interfaces, and safety invariants
 - [docs/PHASE2_VALIDATION_REPORT.md](docs/PHASE2_VALIDATION_REPORT.md) — Phase 2 player profile differentiation & statistical validation
 - [docs/OVERHEAT_BASELINE_EVALUATION.md](docs/OVERHEAT_BASELINE_EVALUATION.md) — Phase 3 8-dimension baseline evaluation of OVERHEAT
+- [docs/EFFECTIVENESS_BENCHMARK.md](docs/EFFECTIVENESS_BENCHMARK.md) — Controlled benchmark & ablation study evaluating Fun Engine vs. a direct AI coding agent

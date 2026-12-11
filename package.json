@@ -25,7 +25,8 @@
     "preferences": "node dist/src/cli.js human-preferences",
     "discover": "node dist/src/cli.js discover",
     "memory": "node dist/src/cli.js research-memory",
-    "export": "node dist/src/cli.js export"
+    "export": "node dist/src/cli.js export",
+    "benchmark": "node dist/src/cli.js benchmark"
   },
   "keywords": [
     "game-design",

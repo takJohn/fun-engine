@@ -34,6 +34,7 @@ import {
   ResearchDeveloperRole,
   ResearchMemoryStore,
   ResearchPlaytesterRole,
+  runEffectivenessBenchmark,
   SafeWorkspaceIsolator,
   SimulatedPlaytester,
   SpecialistDesignPanel,
@@ -134,6 +135,7 @@ Usage:
   fun-engine discover   [--mode exploration|refinement] [--iterations 8] [--attempts 4] [--resume <sessionId>] [--cancel <sessionId>]
   fun-engine research-memory [--game overheat]
   fun-engine export     <experimentId>
+  fun-engine benchmark  [--game overheat] [--iterations 10] [--attempts 4] [--llm auto|mock|gemini]
   fun-engine calibrate  --label <name> --skill <beginner|intermediate|expert> --score <n> --survival <sec> [--hits <n>] [--seed 2026] [--notes "..."]
   fun-engine baseline   [--game overheat] [--mode simulated|browser] [--persona <id>] [--seeds 1] [--duration 20] [--headed]
   fun-engine replay    <replayJsonPath> [--game overheat] [--headed]
@@ -1208,6 +1210,38 @@ async function main(): Promise<void> {
         for (const u of res.unbakedOverrides) console.log(`  - ${u}`);
       }
       console.log(`\nTo apply cleanly to your production game repo:\n  ${res.applyCommand}`);
+      return;
+    }
+
+    case "benchmark": {
+      const adapter = ctx.engine.getAdapter(gameId);
+      const llm = createLLMProvider({
+        provider:
+          (flags.llm as "auto" | "mock" | "gemini" | undefined) ?? "auto",
+        model: flags.model,
+      });
+      const report = await runEffectivenessBenchmark({
+        dataDir: ctx.dataDir,
+        store: ctx.store,
+        isolator: ctx.isolator,
+        adapter,
+        llm,
+        iterations: Number(flags.iterations ?? 10),
+        attemptsPerProfile: Number(flags.attempts ?? 4),
+        reportMarkdownPath: flags.out
+          ? path.resolve(flags.out)
+          : path.resolve("docs/EFFECTIVENESS_BENCHMARK.md"),
+        onProgress: (msg) => console.log(msg),
+      });
+      console.log(`\nEffectiveness Benchmark Complete: ${report.id}`);
+      console.log(`  Baseline Commit: ${report.baselineCommit.slice(0, 7)}`);
+      console.log(
+        `  Arm A (Direct Agent):  ${report.arms.standardDirectAgent.experimentId} | holdout=${report.arms.standardDirectAgent.holdoutVerdict} | skillGap=${report.arms.standardDirectAgent.baselineSkillGapRatio}x→${report.arms.standardDirectAgent.holdoutSkillGapRatio}x | regressions=${report.arms.standardDirectAgent.regressionsDetected.length}`,
+      );
+      console.log(
+        `  Arm B (Fun Engine):    ${report.arms.funEngineFull.experimentId} | holdout=${report.arms.funEngineFull.holdoutVerdict} | skillGap=${report.arms.funEngineFull.baselineSkillGapRatio}x→${report.arms.funEngineFull.holdoutSkillGapRatio}x | regressions=${report.arms.funEngineFull.regressionsDetected.length}`,
+      );
+      console.log(`  Report saved:          ${report.markdownPath}`);
       return;
     }
 
