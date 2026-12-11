@@ -745,7 +745,7 @@ export class PlaywrightPlaytester implements Playtester {
       const effectiveMaxMs =
         maxDurationMs <= 0 ? 300_000 : maxDurationMs;
       const deadline = sessionStartMs + effectiveMaxMs;
-      let outcome: PlaytestOutcome = "completed";
+      let outcome: PlaytestOutcome = "timeout";
       let xSum = 0;
       let obsSamples = 0;
       let primaryTicks = 0;

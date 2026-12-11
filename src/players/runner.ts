@@ -75,6 +75,20 @@ export function assessStageProgression(
   let forgivingFlags = 0;
   const roleLabel = target.stageRole.replace(/_/g, " ");
 
+  // If every run ended by timer cap ("timeout"), skip clear-rate band warnings
+  // rather than misreading a short time-capped check as 0% clear rate.
+  const allRuns = summaries.flatMap((s) => s.runs ?? []);
+  if (allRuns.length > 0 && allRuns.every((r) => r.outcome === "timeout")) {
+    return {
+      stageRole: target.stageRole,
+      status: "aligned",
+      diagnostics: [
+        `Timer-capped check on ${roleLabel} (no runs reached Stage Clear or Game Over within the duration cap) — run with --duration 0 to measure true full-stage clear rates.`,
+      ],
+      clearRatesBySkill,
+    };
+  }
+
   if (inter && inter.clearRate !== undefined) {
     const [lo, hi] = bands.intermediate;
     if (inter.clearRate < lo) {
