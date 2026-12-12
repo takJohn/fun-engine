@@ -101,7 +101,7 @@ Configure your local OVERHEAT repository once in `.fun-engine.json` (git-ignored
 | --- | --- |
 | `npm run build` | Compiles TypeScript (`src/` and `tests/`) into `dist/`. |
 | `npm run typecheck` | Runs strict TypeScript type-checking (`tsc --noEmit`) without emitting files. |
-| `npm test` | Builds the project and runs the full automated test suite (17 tests). |
+| `npm test` | Builds the project and runs the full automated test suite (20 tests). |
 
 ### Fun Engine CLI (`npm run cli -- <command> [flags]`)
 
@@ -155,6 +155,7 @@ npm run cli -- population --mode browser --mech razorwing --profiles expert --at
 ```
 *Flags:*
 - `--game <id>` — Target game (default: `overheat`)
+- `--stage <1|2|3|all>` — OVERHEAT stage selection: `1` = Scrapyard Express, `2` = Sky Foundry, `3` = Reactor Citadel, `all` = all 3 stages (default: `1`)
 - `--mech <vanguard|razorwing|juggernaut|all>` — OVERHEAT mech selection (default: `vanguard`)
 - `--profiles <csv>` — Comma-separated profile IDs (default: all 6 built-in profiles)
 - `--attempts <n>` — Reproducible seeded attempts per profile (default: `6`)
@@ -203,7 +204,7 @@ npm run cli -- verify-candidate <experimentId> --profiles beginner,expert --dura
 # Convene the 4-Specialist AI Game Design Panel (RAG over Schell, Swink, Koster, Salen & Zimmerman, Fullerton, MDA, Flow & Shmup craft)
 npm run cli -- panel [experimentId] --game overheat --llm auto
 ```
-*Flags:* `--iterations <10-20>`, `--attempts <n>`, `--max-seconds <n>`, `--max-runs <n>`, `--max-llm-calls <n>`, `--max-cost-usd <n>`, `--designer-llm`, `--critic-llm`. Open the dashboard **Lab** tab (`4`) to inspect promising candidates and click **▶ Play Isolated Experiment** to playtest them live!
+*Flags:* `--iterations <10-20>`, `--attempts <n>`, `--max-seconds <n>`, `--max-runs <n>`, `--max-llm-calls <n>`, `--max-cost-usd <n>`, `--designer-llm`, `--critic-llm`. Open the dashboard **Lab** tab (`1`) to inspect promising candidates, play isolated builds, or export a `.patch`!
 
 #### 6. Human Blind A/B Playtesting, Preference Learning & Open-Ended Discovery (Phases 5–6)
 ```bash
@@ -224,6 +225,16 @@ npm run discover -- --cancel <sessionId>
 
 # Inspect cross-game Research Memory & Distinct Variant Portfolio
 npm run memory
+
+# Log a human–AI disagreement & inspect Critic Calibration (Phase 4.5)
+npm run cli -- disagree <experimentId> --prefer baseline --why "Felt too easy and lost bullet-hell tension"
+npm run calibration
+
+# Bake & export a standalone copy + ready-to-apply git .patch (Level A)
+npm run export -- <experimentId>
+
+# Run the controlled Effectiveness Benchmark & Ablation Study (Direct AI Agent vs. Full Fun Engine)
+npm run benchmark -- --iterations 12 --attempts 5
 
 # Record a real human playthrough to calibrate simulated profiles
 npm run cli -- calibrate --label "Player" --skill expert --score 145000 --survival 45 --hits 1 --phase 2 --seed 2026 --notes "Felt great with audio"
